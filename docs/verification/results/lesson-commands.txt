@@ -1,0 +1,10 @@
+0-0  rc=0  RBAC                               
+0-0  rc=0  RBAC                               
+1-0  rc=1  Deployments & rollouts             kubectl create deployment web --image=nginx:stable --replicas=3 -n lab  =>  error: failed to create deployment: deployments.apps "web" already exists
+1-2  rc=0  ConfigMaps                         
+1-2  rc=0  ConfigMaps                         
+1-3  rc=0  Secrets & workload configuration   
+1-3  rc=0  Secrets & workload configuration   
+1-4  rc=0  HPA & Metrics Server               
+2-0  rc=1  Services & EndpointSlices          kubectl expose deploy web --port=80 --target-port=80 -n lab  =>  Error from server (AlreadyExists): services "web" already exists
+2-3  rc=0  Pod connectivity & Service types   
