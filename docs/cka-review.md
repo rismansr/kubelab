@@ -14,7 +14,7 @@ All ten findings are addressed in `dist/` and re-verified. Original findings sta
 | 4 | Little variety | **Fixed** | Pool 25 → 50. Expected overlap between two exams 80% → 42% (47% without node access) |
 | 5 | Lesson gaps | **Fixed** | 16 new lessons (ClusterRole, egress, StatefulSet/Job/CronJob, node prerequisites, control-plane failures, ...); etcd lesson now has `restore`, upgrade lesson has the full package sequence; coverage 22 covered / 5 partial / 0 none |
 | 6 | Lesson/guide collision | **Fixed** | Guide applies only `dns-test`; YAML notes say "use either". Lessons re-run in learner order: 23 of 24 mutating commands pass, 0 `AlreadyExists` (`results/lesson-commands.txt`); the 1 failure is a PVC expansion on an unbound claim in my controller-less sandbox |
-| 7 | No version pin | **Fixed** | `targetVersion = '1.37.4'` shown on the Overview; CI workflow added (not run here, see limits) |
+| 7 | No version pin | **Fixed** | `targetVersion = '1.37.4'` shown on the Overview; CI workflow added and green on GitHub |
 | 8 | Ambiguous task 1 | **Fixed** | Task now says "Create a ServiceAccount named viewer…" |
 | 9 | Fixed scoring | **Fixed** | Tasks carry difficulty weights (4–8); each domain still totals its official weight (25/15/20/10/30). History stores per-task `max`; old entries still render |
 | 10 | Allocation correct | **Guarded** | `check-invariants.js` asserts the draw equals the LF weights |
@@ -35,7 +35,7 @@ All ten findings are addressed in `dist/` and re-verified. Original findings sta
 - **19 outcomes are runtime-only** (Pod Running, rollout complete, HTTP 200, Gateway Programmed, NetworkPolicy enforcement). The generated script contains those clauses, but my API-only sandbox skips them (`STATIC=1`). They need a real cluster.
 - **6 outcomes need ssh** (etcd, certificate match, worker kubelet, scheduler manifest, node prerequisites). Their commands were checked against real tools in isolation, not on a kubeadm node.
 - **The drain check** relies on the kubelet emitting a `NodeNotSchedulable` event on cordon; not observed here.
-- **The CI workflow** parses as YAML but has not run on GitHub.
+- **CI:** the `verify` workflow ran green on GitHub for `ef15713` (both jobs, all steps). It runs the same API-only sandbox, so it does not close the runtime-only or ssh gaps above.
 - **Reference answers for a few tasks are derived** (DNS files, upgrade plan text, busiest Pod name) because a real run needs Pods or ssh.
 - **Saved lesson edits** shadow new defaults: a learner who edited a lesson keeps their text.
 - **Still Partial in the matrix (5):** DaemonSet/init-container tasks, `kubeadm init/join`, HA control-plane join, operator install, CoreDNS Corefile editing.
