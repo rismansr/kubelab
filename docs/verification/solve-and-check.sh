@@ -319,7 +319,11 @@ for id in $(seq 0 $(( N - 1 ))); do
 done
 after="$(run_checks)"
 if [ -n "$RUNTIME" ]; then  # controllers need time: re-run until nothing fails or ~6 minutes pass
-  for _ in $(seq 1 24); do echo "$after" | grep -q ' FAIL ' || break; sleep 15; after="$(run_checks)"; done
+  for _ in $(seq 1 24); do
+    # outcomes listed in KNOWN_UNPROVEN can never pass here (no controller), so they must not keep the loop waiting
+    left=$(echo "$after" | awk -v u="$UNPROVEN" 'BEGIN{n=split(u,a,",");for(i=1;i<=n;i++)k[a[i]]=1} / FAIL /{if(!(($2+0)"."$4 in k))c++} END{print c+0}')
+    [ "$left" -eq 0 ] && break; sleep 15; after="$(run_checks)"
+  done
 fi
 python3 -I - "$before" "$after" "$UNPROVEN" <<'PY'
 import sys,re
