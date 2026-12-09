@@ -2,7 +2,7 @@
 
 A static, build-free study workspace for the Certified Kubernetes Administrator (CKA) exam:
 topic map with mastery tracking, command reference, YAML examples, hands-on practice,
-30-minute quick drills and a 20-task / 120-minute mock exam drawn from a pool of 50 tasks and graded by a generated check script.
+30-minute quick drills and a 20-task / 120-minute mock exam drawn from a pool of 55 tasks and graded by a generated check script.
 Content and checks are validated against Kubernetes v1.37.4 (see `docs/`).
 
 Everything runs in the browser. Progress is stored in `localStorage` (`kube.study.v1`);

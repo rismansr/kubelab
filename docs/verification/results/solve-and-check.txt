@@ -20,7 +20,6 @@ SKIP     task 42.0 Worker not Ready (needs ssh)
 SKIP     task 43.0 Scheduler down (needs ssh)
 RUNTIME  task 43.1 Scheduler down (only runtime clauses; untestable without Pods)
 RUNTIME  task 44.1 Busiest Pod (only runtime clauses; untestable without Pods)
-RUNTIME  task 45.1 Drain a node (only runtime clauses; untestable without Pods)
 RUNTIME  task 47.1 Policy blocks the backend (only runtime clauses; untestable without Pods)
 SKIP     task 48.1 Node prerequisites audit (needs ssh)
----- outcomes: 100  verified FAIL->PASS: 75  runtime-only: 19  skipped (ssh): 6  problems: 0
+---- outcomes: 110  verified FAIL->PASS: 86  runtime-only: 18  skipped (ssh): 6  unproven (no controller): 0  problems: 0
