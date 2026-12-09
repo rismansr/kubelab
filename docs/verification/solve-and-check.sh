@@ -347,10 +347,10 @@ type: bootstrap.kubernetes.io/token
 stringData: {token-id: "$id", token-secret: "$sec", expiration: "$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%SZ)", usage-bootstrap-authentication: "true", usage-bootstrap-signing: "true"}
 EOF
   echo "$id.$sec"; }
-solve_53() { if [ -n "$RUNTIME" ]; then $HCP "sudo kubeadm token create --ttl 2h --print-join-command" | tail -1 > join.txt
+solve_53() { if [ -n "$RUNTIME" ]; then $HCP "sudo kubeadm token create --ttl 2h --print-join-command" > join.txt
   else echo "kubeadm join lab-api.example:6443 --token $(fake_token) --discovery-token-ca-cert-hash sha256:$(ca_hash)" > join.txt; fi; }
 solve_54() { if [ -n "$RUNTIME" ]; then key=$($HCP "sudo kubeadm init phase upload-certs --upload-certs" | tail -1)
-    $HCP "sudo kubeadm token create --ttl 2h --print-join-command --certificate-key $key" | tail -1 > join-cp.txt
+    $HCP "sudo kubeadm token create --ttl 2h --print-join-command --certificate-key $key" > join-cp.txt
   else key=$(openssl rand -hex 32); kubectl -n kube-system create secret generic kubeadm-certs --from-literal=placeholder=x >/dev/null
     echo "kubeadm join lab-api.example:6443 --token $(fake_token) --discovery-token-ca-cert-hash sha256:$(ca_hash) --control-plane --certificate-key $key" > join-cp.txt; fi; }
 
