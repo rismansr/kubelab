@@ -1,0 +1,7 @@
+# kind v1.37.0 node image, 1 control plane + 3 workers, Calico v3.30.0, metrics-server v0.7.2; CI run 48321697675, 2026-12-09
+solve_13 exited non-zero
+UNPROVEN task 13.1 HTTP routing with Ingress (needs a controller the kind job does not install): before=FAIL after=FAIL
+UNPROVEN task 14.0 Gateway API routing (needs a controller the kind job does not install): before=FAIL after=FAIL
+UNPROVEN task 14.1 Gateway API routing (needs a controller the kind job does not install): before=FAIL after=FAIL
+---- outcomes: 100  verified FAIL->PASS: 97  runtime-only: 0  skipped (ssh): 0  unproven (no controller): 3  problems: 0
+# solve_13 (Ingress) exits non-zero on kind: no ingress controller admission/class; outcome stays unproven

@@ -8,6 +8,7 @@ Reproduces the evidence in `../cka-review.md`. Nothing here changes `dist/`.
 | `extract.js` | Runs the app's own generators in a VM and writes the lesson YAML, `setup-all.sh`, `check-all.sh`, a 20-task draw and `cleanup.sh` |
 | `sandbox.sh` | Starts an API-only Kubernetes (etcd + kube-apiserver, RBAC on) with fake nodes, a default StorageClass, Gateway API CRDs, kube-dns and kubeadm-config |
 | `solve-and-check.sh` | Runs the **generated** check script before and after one reference solution per task; every outcome must go FAIL → PASS |
+| `solve-and-check.sh` (`RUNTIME=1`) | Same comparison on a real kind cluster: no `STATIC`, ssh emulated with `docker exec`, real node names, `break.sh` faults injected first. Run by the `kind` CI job |
 | `ui-smoke.js` | Headless Chromium walk through prepare → start → submit → import results → history, with and without node access |
 | `results/*.txt` | Output of the runs (2026-12-09, Kubernetes v1.37.4) |
 
@@ -35,3 +36,17 @@ python3 -m http.server 8099 --directory ../../dist & node ui-smoke.js
 - A few reference answers are derived from the API (DNS files, upgrade plan text, busiest Pod name); a real run produces them with `nslookup`, `kubeadm` or `kubectl top`.
 
 The sandbox has no kubelet, scheduler, CNI, CoreDNS or controllers.
+
+## Runtime mode (kind job)
+
+`solve-and-check.sh` switches behaviour with environment variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `RUNTIME=1` | Run the checks without `STATIC`, inject the `break.sh` faults (worker kubelet, scheduler), wait for the node to go NotReady, use the real command for derived answers, and retry the "after" run until the failing set stops changing (max 12 tries) |
+| `NODE1`, `NODE2` | Node used by the pinned-Pod task, and by the taint task (separate nodes so they cannot block each other) |
+| `HARNESS_CP`, `HARNESS_W` | ssh-style commands passed to the setup and check scripts, e.g. `kindssh kind-control-plane` |
+| `KNOWN_UNPROVEN` | Comma list such as `13.1,14.0,14.1`: outcomes that need a controller the cluster lacks; reported as `UNPROVEN`, not as problems |
+
+`kindssh <container> <cmd>` is `docker exec <container> bash -c "<cmd>"`; the job also installs a no-op `sudo` and copies `etcdctl`/`etcdutl` into the control-plane node. Per-clause traces: `CHECK_DEBUG=1 CHECK_LOG=file bash check-all.sh ...`.
+Result of the last green run: `results/kind-runtime.txt`.

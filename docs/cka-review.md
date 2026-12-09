@@ -8,7 +8,7 @@ All ten findings are addressed in `dist/` and re-verified. Original findings sta
 
 | # | Finding | Status | Evidence |
 | --- | --- | --- | --- |
-| 1 | Self-assessed grading | **Fixed** | `exam-extra.js` generates `KEY-check.sh` (2 outcomes per task, 50 tasks). The review page downloads it and imports its `RESULT_JSON`. Harness: 100 outcomes, **75 verified FAIL→PASS**, 19 runtime-only, 6 need ssh, **0 problems** (`results/solve-and-check.txt`) |
+| 1 | Self-assessed grading | **Fixed** | `exam-extra.js` generates `KEY-check.sh` (2 outcomes per task, 50 tasks). The review page downloads it and imports its `RESULT_JSON`. Harness: 100 outcomes, **75 verified FAIL→PASS in the API-only sandbox; 97 on a real kind cluster** (3 need an Ingress/Gateway controller), **0 problems** (`results/solve-and-check.txt`) |
 | 2 | No node/control-plane tasks | **Fixed** | 6 node-level tasks (etcd backup+restore, upgrade plan, cert expiry, node prerequisites, worker NotReady, scheduler down) and 5 more API-level tasks for the gaps (drain, busiest Pod, container logs, CSI inventory, endpoint inventory). Coverage: 0 competencies with no task |
 | 3 | No ssh workflow | **Fixed** | Opt-in "ssh and sudo access" box; setup and check scripts take `'ssh cp' 'ssh worker'`; faults live in a per-task `break.sh` so one fault cannot disturb other tasks |
 | 4 | Little variety | **Fixed** | Pool 25 → 50. Expected overlap between two exams 80% → 42% (47% without node access) |
@@ -32,11 +32,13 @@ All ten findings are addressed in `dist/` and re-verified. Original findings sta
 
 ### What is still not proven
 
-- **19 outcomes are runtime-only** (Pod Running, rollout complete, HTTP 200, Gateway Programmed, NetworkPolicy enforcement). The generated script contains those clauses, but my API-only sandbox skips them (`STATIC=1`). They need a real cluster.
-- **6 outcomes need ssh** (etcd, certificate match, worker kubelet, scheduler manifest, node prerequisites). Their commands were checked against real tools in isolation, not on a kubeadm node.
-- **The drain check** relies on the kubelet emitting a `NodeNotSchedulable` event on cordon; not observed here.
-- **CI:** the `verify` workflow ran green on GitHub for `ef15713` (both jobs, all steps). It runs the same API-only sandbox, so it does not close the runtime-only or ssh gaps above.
-- **Reference answers for a few tasks are derived** (DNS files, upgrade plan text, busiest Pod name) because a real run needs Pods or ssh.
+- **Proven on a real cluster (kind job, run 48321697675, 2026-12-09):** 97 of 100 outcomes go FAIL -> PASS with `STATIC` unset on a 1 control-plane + 3 worker kind cluster (node image `kindest/node:v1.37.0`, Calico v3.30.0, metrics-server v0.7.2). That includes the runtime-only clauses (Pods Running, rollouts, HTTP, NetworkPolicy enforcement, `kubectl top`, drain) and the ssh outcomes (etcd snapshot/restore, certificate expiry, worker kubelet, scheduler manifest, node prerequisites), with `docker exec` standing in for ssh. Reference answers for the busiest Pod, certificate date, node prerequisites and drain are produced by the real commands in this mode.
+- **Not proven: 3 outcomes.** Ingress routing (13.1) and both Gateway API outcomes (14.0, 14.1) need an ingress / Gateway controller the kind job does not install. The checks are statically valid but have never seen a passing cluster.
+- **kind is not kubeadm.** kind nodes are containers: `kubeadm upgrade` and a real `kubelet` package/OS-level fault (systemd unit file, swap, kernel modules) are only approximated. Use your own kubeadm lab for those. The kind node image is v1.37.0; the API-only sandbox runs v1.37.4.
+- **A check bug the real cluster found:** the drain check required a kubelet `NodeNotSchedulable` event, which a quick cordon/uncordon can miss. It now also accepts a `Killing` event from the eviction, and outcome B requires `drained.txt`. (Both were verified in the sandbox and kind runs.)
+- **One unexplained flake:** in one kind run the worker kubelet was not running after the "restore" step (42.0/42.1 failed, 10.1 as a knock-on). The next run passed after the restart command gained `reset-failed` and solver output is now kept; the cause was not isolated. If it recurs, the job prints the kubelet journal.
+- **CI:** `static` and `api-harness` run on every push. `kind` (~11 min) runs on manual dispatch, weekly, or when exam code, the harness or the workflow changes.
+- **Reference answers for a few tasks are still derived in the API-only sandbox** (DNS files, upgrade plan text, busiest Pod name); in kind mode they come from the real commands.
 - **Saved lesson edits** shadow new defaults: a learner who edited a lesson keeps their text.
 - **Still Partial in the matrix (5):** DaemonSet/init-container tasks, `kubeadm init/join`, HA control-plane join, operator install, CoreDNS Corefile editing.
 - **66-point pass mark** still unconfirmed from an LF page.

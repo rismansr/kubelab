@@ -332,15 +332,15 @@ python3 -I - "$before" "$after" "$UNPROVEN" <<'PY'
 import sys,re
 def parse(t): return {(int(m[1]),int(m[2])):(m[3],m[4]) for m in (re.match(r'task (\d+) outcome (\d) (\S+)\s+(.*)',l) for l in t.splitlines()) if m}
 b,a=parse(sys.argv[1]),parse(sys.argv[2]); unproven=set(x for x in sys.argv[3].split(',') if x)
-good=skip=rtonly=bad=0; notes=[]
+good=skip=rtonly=bad=unp=0; notes=[]
 for k in sorted(a):
     t=b[k][1]; pre,post=b[k][0],a[k][0]
     if post=='SKIP': skip+=1; notes.append(f"SKIP     task {k[0]:02d}.{k[1]} {t} (needs ssh)")
     elif pre=='FAIL' and post in('PASS','PASS-STATIC'): good+=1
-    elif f'{k[0]}.{k[1]}' in unproven: skip+=1; notes.append(f"UNPROVEN task {k[0]:02d}.{k[1]} {t} (needs a controller the kind job does not install): before={pre} after={post}")
+    elif f'{k[0]}.{k[1]}' in unproven: unp+=1; notes.append(f"UNPROVEN task {k[0]:02d}.{k[1]} {t} (needs a controller the kind job does not install): before={pre} after={post}")
     elif pre=='PASS-STATIC' and post=='PASS-STATIC': rtonly+=1; notes.append(f"RUNTIME  task {k[0]:02d}.{k[1]} {t} (only runtime clauses; untestable without Pods)")
     else: bad+=1; notes.append(f"PROBLEM  task {k[0]:02d}.{k[1]} {t}: before={pre} after={post}")
 print("\n".join(notes))
-print(f"---- outcomes: {len(a)}  verified FAIL->PASS: {good}  runtime-only: {rtonly}  skipped (ssh): {skip}  problems: {bad}")
+print(f"---- outcomes: {len(a)}  verified FAIL->PASS: {good}  runtime-only: {rtonly}  skipped (ssh): {skip}  unproven (no controller): {unp}  problems: {bad}")
 sys.exit(1 if bad else 0)
 PY
