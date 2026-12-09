@@ -307,6 +307,53 @@ solve_48() { kubectl -n kube-system get cm kubeadm-config -o jsonpath='{.data.Cl
 # 49 CSI drivers (none in the sandbox, so the sorted list is empty)
 solve_49() { kubectl get csidrivers -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | sort > csi.txt; }
 
+# 50 DaemonSet with init container
+solve_50() { kubectl -n $NS apply -f - <<EOF
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: node-agent}
+spec:
+  selector: {matchLabels: {app: node-agent}}
+  template:
+    metadata: {labels: {app: node-agent}}
+    spec:
+      tolerations: [{key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}]
+      initContainers: [{name: prep, image: "busybox:1.36", command: [sh, -c, "touch /work/ready"], volumeMounts: [{name: work, mountPath: /work}]}]
+      containers: [{name: agent, image: "busybox:1.36", command: [sleep, "86400"], volumeMounts: [{name: work, mountPath: /work}]}]
+      volumes: [{name: work, emptyDir: {}}]
+EOF
+}
+# 51 operator chart with a CRD, then a custom resource
+solve_51() { helm install backup-operator ./operator -n $NS && kubectl wait --for=condition=Established crd/backups.$GROUP --timeout=60s
+  kubectl -n $NS apply -f - <<EOF
+apiVersion: $GROUP/v1
+kind: Backup
+metadata: {name: nightly}
+spec: {schedule: "0 2 * * *"}
+EOF
+}
+# 52 CoreDNS rewrite before the kubernetes plugin
+solve_52() { cf=$(kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' | sed "s|^\( *\)kubernetes |\1rewrite name exact legacy.$NS.svc.cluster.local api.$NS.svc.cluster.local\n\1kubernetes |")
+  kubectl -n kube-system create cm coredns --from-literal=Corefile="$cf" --dry-run=client -o yaml | kubectl replace -f -
+  [ -n "$RUNTIME" ] && { kubectl -n kube-system rollout restart deploy/coredns; kubectl -n kube-system rollout status deploy/coredns --timeout=120s; }; true; }
+# 53 / 54 join commands. Real kubeadm over the ssh shim in runtime mode; in the API-only sandbox the Secrets kubeadm would create are made by hand
+ca_hash() { kubectl -n kube-public get cm cluster-info -o jsonpath='{.data.kubeconfig}' | awk '/certificate-authority-data/{print $2}' | base64 -d | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 | awk '{print $NF}'; }
+fake_token() { local id sec; id=$(openssl rand -hex 3); sec=$(openssl rand -hex 8)
+  kubectl -n kube-system apply -f - >/dev/null <<EOF
+apiVersion: v1
+kind: Secret
+metadata: {name: bootstrap-token-$id, namespace: kube-system}
+type: bootstrap.kubernetes.io/token
+stringData: {token-id: "$id", token-secret: "$sec", expiration: "$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%SZ)", usage-bootstrap-authentication: "true", usage-bootstrap-signing: "true"}
+EOF
+  echo "$id.$sec"; }
+solve_53() { if [ -n "$RUNTIME" ]; then $HCP "sudo kubeadm token create --ttl 2h --print-join-command" | tail -1 > join.txt
+  else echo "kubeadm join lab-api.example:6443 --token $(fake_token) --discovery-token-ca-cert-hash sha256:$(ca_hash)" > join.txt; fi; }
+solve_54() { if [ -n "$RUNTIME" ]; then key=$($HCP "sudo kubeadm init phase upload-certs --upload-certs" | tail -1)
+    $HCP "sudo kubeadm token create --ttl 2h --print-join-command --certificate-key $key" | tail -1 > join-cp.txt
+  else key=$(openssl rand -hex 32); kubectl -n kube-system create secret generic kubeadm-certs --from-literal=placeholder=x >/dev/null
+    echo "kubeadm join lab-api.example:6443 --token $(fake_token) --discovery-token-ca-cert-hash sha256:$(ca_hash) --control-plane --certificate-key $key" > join-cp.txt; fi; }
+
 if [ -n "$RUNTIME" ]; then
   # faults live in break.sh; inject both, then wait for the worker to be reported NotReady
   for id in 41 42; do NS=$(ns "$id"); export NS GROUP; ( cd "$R/$NS" && ./break.sh ) || echo "break $id failed" >&2; done
@@ -324,7 +371,7 @@ if [ -n "$RUNTIME" ]; then  # controllers need time: re-run until nothing fails,
   for _ in $(seq 1 12); do
     cur="$(failing "$after")"
     [ -z "$cur" ] && break
-    if [ "$cur" = "$prev" ]; then same=$((same + 1)); [ "$same" -ge 2 ] && break; else same=0; fi
+    if [ "$cur" = "$prev" ]; then same=$((same + 1)); [ "$same" -ge 3 ] && break; else same=0; fi
     prev="$cur"; sleep 15; after="$(run_checks)"
   done
 fi

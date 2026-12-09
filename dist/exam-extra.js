@@ -35,6 +35,15 @@ examCases.push(
   [0, "CSI driver inventory", "Write the names of all CSIDriver objects in the cluster, one per line and sorted, to csi.txt in the task directory. The file may be empty if there are none.", "csi.txt exists in the task directory.", "csi.txt lists exactly the CSIDrivers of the cluster, sorted.", "kubectl get csidrivers\ncat csi.txt"]
 );
 
+// ---- Added to close the remaining Partial competencies (ids 50-54; append only)
+examCases.push(
+  [1, "Node agent DaemonSet", "Create a DaemonSet named node-agent in the task namespace that runs busybox:1.36 with the command sleep 86400 in a container named agent. Add an init container named prep (busybox:1.36) that creates the file /work/ready. Share an emptyDir volume named work, mounted at /work in both containers. The Pods must also run on the control-plane node.", "The DaemonSet has the prep init container, the emptyDir volume work mounted in both containers, and a toleration for the control-plane taint.", "A node-agent Pod is Ready on every node and /work/ready exists in it.", "kubectl get ds node-agent\nkubectl get pods -o wide\nkubectl exec ds/node-agent -- ls /work"],
+  [0, "Operator install", "The task directory contains a local Helm chart ./operator that ships a CustomResourceDefinition and an operator Deployment. Install it as the release backup-operator in the task namespace. Then create a Backup resource named nightly in the task namespace with spec.schedule set to the string 0 2 * * *. Find the API group with kubectl api-resources.", "The release is deployed and the Backup CustomResourceDefinition is Established.", "The Backup nightly has the requested schedule and the operator Deployment is available.", "helm status backup-operator -n \"$NS\"\nkubectl api-resources | grep -i backup\nkubectl get backups.$GROUP nightly -o yaml", "operator"],
+  [2, "CoreDNS rewrite", "Edit the CoreDNS Corefile in the kube-system namespace so that the name legacy.<ns>.svc.cluster.local resolves to the api Service in the task namespace. Use the rewrite plugin with an exact name match, place the rule before the kubernetes plugin, and keep every other line of the Corefile. Restart CoreDNS if it does not reload by itself.", "The Corefile contains the exact rewrite rule for legacy.<ns>.svc.cluster.local.", "The rule sits before the kubernetes plugin, the kubernetes and forward lines are still present, and the client Pod resolves the legacy name to the api ClusterIP.", "kubectl -n kube-system get cm coredns -o yaml\nkubectl -n kube-system rollout restart deploy coredns\nkubectl exec client -- nslookup legacy.<ns>.svc.cluster.local", "api svc client"],
+  [0, "Worker join command", "On the control-plane node, create a bootstrap token with a lifetime of 2 hours and save the complete worker join command in join.txt in the task directory (one line, as kubeadm prints it).", "join.txt holds one kubeadm join command with a token and the discovery-token-ca-cert-hash.", "The token exists as a bootstrap-token Secret that expires within 2 hours, and the hash matches the cluster CA published in kube-public/cluster-info.", "kubeadm token create --ttl 2h --print-join-command\nkubectl -n kube-system get secrets | grep bootstrap-token"],
+  [0, "Control-plane join command", "On the control-plane node, upload the control-plane certificates for a new control-plane node and save a join command for it in join-cp.txt in the task directory (one line, with --control-plane and the certificate key).", "join-cp.txt holds a control-plane join command with a token, the CA hash and a certificate key.", "The kubeadm-certs Secret exists in kube-system and the token in the command is a bootstrap-token Secret.", "kubeadm init phase upload-certs --upload-certs\nkubeadm token create --print-join-command --certificate-key <key>\nkubectl -n kube-system get secret kubeadm-certs"]
+);
+
 // Difficulty weights (default 5). Inside each domain the weights are normalised to the official domain percentage.
 const examMeta = {
   "Cluster-wide node reader": {w: 5}, "Node prerequisites audit": {w: 4, node: true}, "Control-plane endpoint inventory": {w: 4}, "CSI driver inventory": {w: 4}, "Helm upgrade and rollback": {w: 6}, "Kustomize image overlay": {w: 5},
@@ -47,7 +56,8 @@ const examMeta = {
   "Drain a node": {w: 6}, "Container logs of one container": {w: 4}, "Policy blocks the backend": {w: 7},
   "Kubeadm bootstrap plan": {w: 6}, "Gateway API routing": {w: 7}, "Backend isolation": {w: 6}, "Helm component release": {w: 5},
   "Staging overlay": {w: 5}, "Dynamic volume provisioning": {w: 5}, "Storage retention policy": {w: 5},
-  "Service with no backends": {w: 6}, "Stalled rollout": {w: 5}, "Unschedulable Pod": {w: 6}
+  "Service with no backends": {w: 6}, "Stalled rollout": {w: 5}, "Unschedulable Pod": {w: 6},
+  "Node agent DaemonSet": {w: 6}, "Operator install": {w: 6}, "CoreDNS rewrite": {w: 6}, "Worker join command": {w: 5, node: true}, "Control-plane join command": {w: 6, node: true}
 };
 const examWeight = title => examMeta[title]?.w ?? 5;
 const examNeedsNode = title => !!examMeta[title]?.node;
@@ -78,6 +88,16 @@ const fixtureExtra = {
     const pod = {apiVersion: 'v1', kind: 'Pod', metadata: {name: 'twin'}, spec: {containers: ['a', 'b'].map(n => ({name: n, image: 'busybox:1.36', command: ['sh', '-c', 'while true; do echo from-' + n + '; sleep 5; done']}))}};
     lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify(pod), 'RESOURCE');
   },
+  operator(lines, e) {
+    const group = e.key + '.lab.example';
+    lines.push('mkdir -p operator/crds operator/templates', "printf 'apiVersion: v2\\nname: operator\\nversion: 0.1.0\\n' > operator/Chart.yaml", "cat > operator/crds/backups.yaml <<'CHART'",
+      'apiVersion: apiextensions.k8s.io/v1', 'kind: CustomResourceDefinition', 'metadata:', '  name: backups.' + group, 'spec:', '  group: ' + group, '  scope: Namespaced',
+      '  names: {plural: backups, singular: backup, kind: Backup}', '  versions:', '  - name: v1', '    served: true', '    storage: true', '    schema:', '      openAPIV3Schema:', '        type: object',
+      '        properties:', '          spec:', '            type: object', '            properties:', '              schedule: {type: string}', 'CHART',
+      "cat > operator/templates/deploy.yaml <<'CHART'", 'apiVersion: apps/v1', 'kind: Deployment', 'metadata:', '  name: {{ .Release.Name }}-controller', 'spec:', '  replicas: 1',
+      '  selector: {matchLabels: {app: backup-operator}}', '  template:', '    metadata: {labels: {app: backup-operator}}', '    spec:', '      containers:',
+      '      - {name: controller, image: "busybox:1.36", command: ["sleep", "86400"]}', 'CHART');
+  },
   denyall(lines) {
     const np = {apiVersion: 'networking.k8s.io/v1', kind: 'NetworkPolicy', metadata: {name: 'deny-all'}, spec: {podSelector: {matchLabels: {app: 'api'}}, policyTypes: ['Ingress']}};
     lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify(np), 'RESOURCE');
@@ -88,6 +108,9 @@ function cleanupExtra(e) {
   const out = [], has = t => e.order.some(id => examCases[id][1] === t), ns = t => examNamespace(e, e.order.findIndex(id => examCases[id][1] === t));
   if (has('Cluster-wide node reader')) { const n = 'nodes-' + ns('Cluster-wide node reader'); out.push('kubectl delete clusterrolebinding,clusterrole ' + n + ' --ignore-not-found'); }
   if (has('Taint and tolerate')) out.push('kubectl taint nodes --all kubelab-' + ns('Taint and tolerate') + '- 2>/dev/null || true');
+  if (has('Operator install')) out.push('kubectl delete crd backups.' + e.key + '.lab.example --ignore-not-found');
+  if (has('CoreDNS rewrite')) { const q = ns('CoreDNS rewrite'); out.push("cf=$(kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' | grep -v 'legacy\\." + q + "\\.svc'); [ -n \"$cf\" ] && kubectl -n kube-system create cm coredns --from-literal=Corefile=\"$cf\" --dry-run=client -o yaml | kubectl replace -f - || true"); }
+  if (has('Worker join command') || has('Control-plane join command')) out.push('# On the control plane: kubeadm token list; kubeadm token delete <id> for the tokens you created (they also expire by themselves)');
   if (has('Pre-provisioned volume')) out.push('kubectl delete pv pv-' + ns('Pre-provisioned volume') + ' --ignore-not-found');
   if (has('etcd backup and restore')) out.push('# On the control plane: sudo rm -rf /var/lib/cka-backup/' + ns('etcd backup and restore') + '.db /var/lib/etcd-restore-' + ns('etcd backup and restore'));
   if (has('Scheduler down')) out.push('# On the control plane: confirm /etc/kubernetes/manifests/kube-scheduler.yaml uses --kubeconfig=/etc/kubernetes/scheduler.conf');
@@ -202,7 +225,17 @@ const examChecks = {
   "Container logs of one container": [String.raw`[ -s b.log ] && grep -q 'from-b' b.log`,
     String.raw`[ -s b.log ] && ! grep -q 'from-a' b.log`],
   "Policy blocks the backend": [String.raw`[ "$(jp netpol allow-client -o jsonpath='{.spec.podSelector.matchLabels.app}:{.spec.ingress[0].from[0].podSelector.matchLabels.role}:{.spec.ingress[0].ports[0].port}')" = api:client:80 ]`,
-    String.raw`jp netpol deny-all >/dev/null && rt bash -c 'kubectl -n $NS exec client -- wget -T 3 -qO /dev/null http://api'`]
+    String.raw`jp netpol deny-all >/dev/null && rt bash -c 'kubectl -n $NS exec client -- wget -T 3 -qO /dev/null http://api'`],
+  "Node agent DaemonSet": [String.raw`[ "$(jp ds node-agent -o jsonpath='{.spec.template.spec.initContainers[0].name}')" = prep ] && [ "$(jp ds node-agent -o jsonpath='{.spec.template.spec.initContainers[0].volumeMounts[0].name}{.spec.template.spec.containers[0].volumeMounts[0].name}')" = workwork ] && kubectl -n $NS get ds node-agent -o yaml | grep -q 'emptyDir:' && jp ds node-agent -o jsonpath='{.spec.template.spec.tolerations[*].key}' | grep -q node-role.kubernetes.io/control-plane`,
+    String.raw`jp ds node-agent >/dev/null && rt bash -c 'd=$(kubectl -n $NS get ds node-agent -o jsonpath={.status.desiredNumberScheduled}); [ "$d" -gt 0 ] && [ "$d" = "$(kubectl -n $NS get ds node-agent -o jsonpath={.status.numberReady})" ] && kubectl -n $NS exec ds/node-agent -- test -f /work/ready'`],
+  "Operator install": [String.raw`[ "$(helm status backup-operator -n $NS -o json | tr -d ' \n' | sed 's/.*"status":"\([a-z-]*\)".*/\1/')" = deployed ] && [ "$(kubectl get crd backups.$GROUP -o jsonpath='{.status.conditions[?(@.type=="Established")].status}')" = True ]`,
+    String.raw`[ "$(jp backups.$GROUP nightly -o jsonpath='{.spec.schedule}')" = "0 2 * * *" ] && rt bash -c '[ "$(kubectl -n $NS get deploy backup-operator-controller -o jsonpath={.status.availableReplicas})" = 1 ]'`],
+  "CoreDNS rewrite": [String.raw`kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' | grep -qE "^ *rewrite name (exact )?legacy\.$NS\.svc\.cluster\.local api\.$NS\.svc\.cluster\.local *$"`,
+    String.raw`kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' | awk '$1=="rewrite"{r=NR} $1=="kubernetes"{k=NR} $1=="forward"{f=1} END{exit !(r && k && f && r<k)}' && rt bash -c 'kubectl -n $NS exec client -- nslookup legacy.$NS.svc.cluster.local | grep -q "$(kubectl -n $NS get svc api -o jsonpath={.spec.clusterIP})"'`],
+  "Worker join command": [String.raw`[ "$(wc -l < join.txt)" -le 1 ] && grep -qE '^kubeadm join [^ ]+:[0-9]+ --token [a-z0-9]{6}\.[a-z0-9]{16} --discovery-token-ca-cert-hash sha256:[0-9a-f]{64}$' join.txt`,
+    String.raw`id=$(sed -E 's/.*--token ([a-z0-9]{6})\..*/\1/' join.txt); exp=$(kubectl -n kube-system get secret bootstrap-token-$id -o jsonpath='{.data.expiration}' | base64 -d); left=$(( $(date -d "$exp" +%s) - $(date +%s) )); [ "$left" -gt 0 ] && [ "$left" -le 7260 ] && [ "$(sed -E 's/.*sha256:([0-9a-f]{64}).*/\1/' join.txt)" = "$(kubectl -n kube-public get cm cluster-info -o jsonpath='{.data.kubeconfig}' | awk '/certificate-authority-data/{print $2}' | base64 -d | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 | awk '{print $NF}')" ]`],
+  "Control-plane join command": [String.raw`[ "$(wc -l < join-cp.txt)" -le 1 ] && grep -qE '^kubeadm join [^ ]+:[0-9]+ --token [a-z0-9]{6}\.[a-z0-9]{16} --discovery-token-ca-cert-hash sha256:[0-9a-f]{64} --control-plane --certificate-key [0-9a-f]{64}$' join-cp.txt`,
+    String.raw`id=$(sed -E 's/.*--token ([a-z0-9]{6})\..*/\1/' join-cp.txt); kubectl -n kube-system get secret kubeadm-certs -o name | grep -q secret && kubectl -n kube-system get secret bootstrap-token-$id -o name | grep -q secret`]
 };
 
 // Generates KEY-check.sh: runs every outcome check and prints a JSON map that the review page can import.

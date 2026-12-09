@@ -41,6 +41,16 @@ const moreTopics = [
       "kubectl config current-context\nkubectl config view --minify -o jsonpath='{..namespace}'",
       "Fixing the right object in the wrong cluster because the context was not switched.",
       "Set the context before every task and confirm it with kubectl config current-context."
+    ],
+    [
+      "Joining nodes: tokens, CA hash and certificate key",
+      "A new node proves it trusts the control plane with the CA hash and proves it may join with a bootstrap token. A control-plane node also needs the certificate key to download the shared control-plane certificates. Tokens expire (24 hours by default); certificates uploaded with upload-certs are deleted after 2 hours.",
+      "Token + CA hash joins a worker; add the certificate key for a control plane.",
+      "kubeadm token create --ttl 2h --print-join-command\nkubeadm token list\nkubeadm init phase upload-certs --upload-certs\nkubeadm token create --print-join-command --certificate-key <key>\nkubectl -n kube-system get secrets | grep -E 'bootstrap-token|kubeadm-certs'\nopenssl x509 -pubkey -in /etc/kubernetes/pki/ca.crt | openssl pkey -pubin -outform der | openssl dgst -sha256",
+      "Create a token that lives 2 hours, read the CA hash two ways (the join command and openssl) and compare them.",
+      "kubeadm token list\nkubectl -n kube-public get cm cluster-info -o jsonpath='{.data.kubeconfig}' | grep certificate-authority-data",
+      "Passing --control-plane without a certificate key, or reusing a certificate key after the 2 hour expiry.",
+      "The join command only works while its token exists; list tokens before blaming the network."
     ]
   ],
   [ // Workloads & Scheduling

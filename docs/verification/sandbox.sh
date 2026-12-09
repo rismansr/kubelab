@@ -71,4 +71,8 @@ data:
         cache 30
     }
 YAML
+# cluster-info with a real CA certificate, as kubeadm publishes it (the join-command tasks compare the CA hash)
+openssl req -x509 -newkey rsa:2048 -nodes -keyout certs/lab-ca.key -out certs/lab-ca.crt -subj "/CN=lab-ca" -days 30 2>/dev/null
+printf 'apiVersion: v1\nkind: Config\nclusters:\n- cluster:\n    certificate-authority-data: %s\n    server: https://lab-api.example:6443\n  name: ""\n' "$(base64 -w0 certs/lab-ca.crt)" > cluster-info.kubeconfig
+kubectl -n kube-public create configmap cluster-info --from-file=kubeconfig=cluster-info.kubeconfig >/dev/null
 echo "$PWD/kubeconfig"

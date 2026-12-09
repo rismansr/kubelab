@@ -7,7 +7,7 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) process.exitCode = 1; };
   await p.goto(BASE + '/#overview'); await p.waitForSelector('h1');
   ok((await p.textContent('.hero')).includes('Kubernetes v1.37.4'), 'overview shows validated version');
-  ok(await p.evaluate(() => topics.length) === 48, 'topic count 48 (was 25 + 23 new... got ' + await p.evaluate(() => topics.length) + ')');
+  ok(await p.evaluate(() => topics.length) === 49, 'topic count 49 (got ' + await p.evaluate(() => topics.length) + ')');
   // legacy progress survives: ids are unchanged for the first lessons
   ok(await p.evaluate(() => topics[0].v[0] === 'RBAC' && topics[9].v[0] === 'ClusterRoles & cluster-wide RBAC'), 'old ids stable, new topics appended');
   // --- exam without node access
