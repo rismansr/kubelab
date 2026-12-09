@@ -47,3 +47,64 @@ jobs:
           OUT="$RUNNER_TEMP/out" node "$GITHUB_WORKSPACE/docs/verification/extract.js"
           bash "$RUNNER_TEMP/out/setup-all.sh" lab
           bash "$GITHUB_WORKSPACE/docs/verification/solve-and-check.sh" "$RUNNER_TEMP/out/check-all.sh" cka-test0001 lab
+  kind:
+    # Real multi-node cluster: setup, reference solutions and the generated checks WITHOUT STATIC=1, so the
+    # runtime-only clauses (Pods, HTTP, metrics, drain, scheduler, kubelet) are exercised for real.
+    # ssh is emulated with `docker exec` on the kind node containers.
+    runs-on: ubuntu-latest
+    needs: static
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Tools
+        run: |
+          mkdir -p "$HOME/tools" && cd "$HOME/tools"
+          for b in kubectl kubeadm; do curl -fsSLo $b "https://dl.k8s.io/release/${K8S_VERSION}/bin/linux/amd64/$b" && chmod +x $b; done
+          curl -fsSLo kind https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-amd64 && chmod +x kind
+          curl -fsSL https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz | tar xz --strip-components=1 linux-amd64/helm
+          curl -fsSL "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz" | tar xz --strip-components=1 "etcd-${ETCD_VERSION}-linux-amd64/etcdctl" "etcd-${ETCD_VERSION}-linux-amd64/etcdutl"
+          cat > kindssh <<'SSH'
+          #!/usr/bin/env bash
+          # usage: kindssh <container> <command...>   (stands in for "ssh <node> <command>")
+          c="$1"; shift; exec docker exec "$c" bash -c "$*"
+          SSH
+          chmod +x kindssh
+      - name: Cluster (1 control plane, 3 workers, Calico, metrics-server)
+        run: |
+          export PATH="$HOME/tools:$PATH"
+          cat > kind.yaml <<'KIND'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          networking: { disableDefaultCNI: true, podSubnet: 192.168.0.0/16 }
+          nodes:
+            - { role: control-plane, image: "kindest/node:v1.37.0" }
+            - { role: worker, image: "kindest/node:v1.37.0" }
+            - { role: worker, image: "kindest/node:v1.37.0" }
+            - { role: worker, image: "kindest/node:v1.37.0" }
+          KIND
+          kind create cluster --config kind.yaml --wait 120s || true
+          kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.30.0/manifests/calico.yaml
+          kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
+          kubectl -n kube-system patch deploy metrics-server --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+          kubectl wait --for=condition=Ready nodes --all --timeout=300s
+          # the kind node image has no sudo, no etcdctl and no etcdutl: add them so ssh-style commands work unchanged
+          for n in $(kind get nodes); do
+            docker exec "$n" bash -c 'printf "#!/bin/sh\nexec \"\$@\"\n" > /usr/local/bin/sudo; chmod +x /usr/local/bin/sudo'
+          done
+          for b in etcdctl etcdutl; do docker cp "$HOME/tools/$b" kind-control-plane:/usr/local/bin/$b; done
+          kubectl get nodes -o wide
+      - name: Setup, break, solve, check (runtime mode)
+        run: |
+          export PATH="$HOME/tools:$PATH"
+          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"
+          OUT="$RUNNER_TEMP/out" node "$GITHUB_WORKSPACE/docs/verification/extract.js"
+          CTX=$(kubectl config current-context)
+          CP="kindssh kind-control-plane"; W="kindssh kind-worker"
+          bash "$RUNNER_TEMP/out/setup-all.sh" "$CTX" "$CP" "$W"
+          RUNTIME=1 NODE1=kind-worker HARNESS_CP="$CP" HARNESS_W="$W" KNOWN_UNPROVEN="${KNOWN_UNPROVEN:-}" \
+            bash "$GITHUB_WORKSPACE/docs/verification/solve-and-check.sh" "$RUNNER_TEMP/out/check-all.sh" cka-test0001 "$CTX" | tee "$RUNNER_TEMP/kind-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: kind-result, path: "${{ runner.temp }}/kind-result.txt" }

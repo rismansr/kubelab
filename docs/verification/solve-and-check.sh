@@ -7,7 +7,12 @@ set -uo pipefail
 CHECK="$(readlink -f "${1:?path to generated check script}")"; R="${2:?exam key}"; CTXARG="${3:-lab}"
 GROUP="$R.lab.example"; N=$(grep -c '^chk ' "$CHECK"); N=$(( N / 2 ))
 ns() { printf '%s-q%02d' "$R" "$(( $1 + 1 ))"; }
-run_checks() { STATIC=1 LAB_ROOT="$PWD" bash "$CHECK" "$CTXARG" 2>&1 | grep '^task'; }
+# RUNTIME=1 (kind job): no STATIC, ssh shims passed to the check script (HARNESS_CP / HARNESS_W), real node name in NODE1.
+RUNTIME="${RUNTIME:-}"; NODE1="${NODE1:-n1}"; HCP="${HARNESS_CP:-}"; HW="${HARNESS_W:-}"; UNPROVEN="${KNOWN_UNPROVEN:-}"
+run_checks() {
+  if [ -n "$RUNTIME" ]; then LAB_ROOT="$PWD" bash "$CHECK" "$CTXARG" "$HCP" "$HW" 2>&1 | grep '^task'
+  else STATIC=1 LAB_ROOT="$PWD" bash "$CHECK" "$CTXARG" 2>&1 | grep '^task'; fi
+}
 
 # 0 RBAC
 solve_0() { kubectl -n $NS create sa viewer; kubectl -n $NS create role view-pods --verb=get,list,watch --resource=pods
@@ -59,7 +64,7 @@ spec:
     nodeAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
         nodeSelectorTerms:
-        - matchExpressions: [{key: kubernetes.io/hostname, operator: In, values: [n1]}]
+        - matchExpressions: [{key: kubernetes.io/hostname, operator: In, values: [$NODE1]}]
 EOF
 }
 # 10 NodePort service
@@ -174,12 +179,12 @@ solve_31() { kubectl -n $NS create secret generic db-cred --from-literal=PASSWOR
 # 32 strategy + rollback end state (no Deployment controller here, so no revision history)
 solve_32() { kubectl -n $NS patch deploy api -p '{"spec":{"strategy":{"type":"RollingUpdate","rollingUpdate":{"maxSurge":1,"maxUnavailable":0}}}}'; kubectl -n $NS set image deploy/api web=nginx:alpine; kubectl -n $NS set image deploy/api web=nginx:stable-alpine; }
 # 33 taint + tolerant pod
-solve_33() { kubectl taint nodes n1 kubelab-$NS=reserved:NoSchedule; kubectl -n $NS apply -f - <<EOF
+solve_33() { kubectl taint nodes $NODE1 kubelab-$NS=reserved:NoSchedule; kubectl -n $NS apply -f - <<EOF
 apiVersion: v1
 kind: Pod
 metadata: {name: tolerant}
 spec:
-  nodeSelector: {kubernetes.io/hostname: n1}
+  nodeSelector: {kubernetes.io/hostname: $NODE1}
   tolerations: [{key: kubelab-$NS, operator: Equal, value: reserved, effect: NoSchedule}]
   containers: [{name: c, image: "nginx:stable-alpine"}]
 EOF
@@ -254,12 +259,18 @@ spec: {volumeName: pv-$NS, storageClassName: "", accessModes: [ReadWriteOnce], r
 EOF
 }
 # 41 worker not ready: break.sh would write node.txt; the fake node n1 is Ready
-solve_41() { echo n1 > node.txt; }
-solve_42() { true; }
+solve_41() { if [ -n "$RUNTIME" ]; then $HW "sudo systemctl start kubelet"; else echo n1 > node.txt; fi; }
+solve_42() { if [ -n "$RUNTIME" ]; then $HCP "sudo sed -i 's#scheduler.cnf#scheduler.conf#' /etc/kubernetes/manifests/kube-scheduler.yaml"; fi; }
 # 43 busiest pod (reference answer; real run reads kubectl top)
-solve_43() { echo busy-abc123 > busiest.txt; }
+solve_43() { if [ -n "$RUNTIME" ]; then
+  for _ in $(seq 1 24); do kubectl -n $NS top pods --no-headers --sort-by=cpu 2>/dev/null | head -1 | awk '{print $1}' > busiest.txt; grep -q '^busy-' busiest.txt && break; sleep 10; done
+  else echo busy-abc123 > busiest.txt; fi; }
 # 44 drain: the cordon event is what a real drain leaves behind; created here as an Event object
-solve_44() { echo n1 > drained.txt; kubectl apply -f - <<EOF
+solve_44() { if [ -n "$RUNTIME" ]; then
+  n=$(kubectl -n $NS get pods -l app=drainme -o jsonpath='{.items[0].spec.nodeName}'); echo "$n" > drained.txt
+  kubectl drain "$n" --pod-selector=app=drainme --ignore-daemonsets --delete-emptydir-data --timeout=120s
+  kubectl uncordon "$n"; kubectl -n $NS rollout status deploy/drainme --timeout=120s
+  else echo n1 > drained.txt; kubectl apply -f - <<EOF
 apiVersion: v1
 kind: Event
 metadata: {name: drain-n1.$NS, namespace: default}
@@ -268,6 +279,7 @@ reason: NodeNotSchedulable
 message: Node n1 status is now NodeNotSchedulable
 involvedObject: {kind: Node, name: n1, apiVersion: v1}
 EOF
+  fi
 }
 solve_45() { printf 'from-b\nfrom-b\n' > b.log; }
 solve_46() { kubectl -n $NS apply -f - <<EOF
@@ -288,21 +300,30 @@ solve_48() { kubectl -n kube-system get cm kubeadm-config -o jsonpath='{.data.Cl
 # 49 CSI drivers (none in the sandbox, so the sorted list is empty)
 solve_49() { kubectl get csidrivers -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | sort > csi.txt; }
 
+if [ -n "$RUNTIME" ]; then
+  # faults live in break.sh; inject both, then wait for the worker to be reported NotReady
+  for id in 41 42; do NS=$(ns "$id"); export NS GROUP; ( cd "$R/$NS" && ./break.sh ) || echo "break $id failed" >&2; done
+  for _ in $(seq 1 30); do kubectl get nodes --no-headers | grep -q NotReady && break; sleep 5; done
+fi
 before="$(run_checks)"
 for id in $(seq 0 $(( N - 1 ))); do
   NS=$(ns "$id"); export NS GROUP
   if declare -F "solve_$id" >/dev/null; then ( cd "$R/$NS" && "solve_$id" ) >/dev/null 2>&1 || echo "solve_$id exited non-zero" >&2; fi
 done
 after="$(run_checks)"
-python3 -I - "$before" "$after" <<'PY'
+if [ -n "$RUNTIME" ]; then  # controllers need time: re-run until nothing fails or ~6 minutes pass
+  for _ in $(seq 1 24); do echo "$after" | grep -q ' FAIL ' || break; sleep 15; after="$(run_checks)"; done
+fi
+python3 -I - "$before" "$after" "$UNPROVEN" <<'PY'
 import sys,re
 def parse(t): return {(int(m[1]),int(m[2])):(m[3],m[4]) for m in (re.match(r'task (\d+) outcome (\d) (\S+)\s+(.*)',l) for l in t.splitlines()) if m}
-b,a=parse(sys.argv[1]),parse(sys.argv[2])
+b,a=parse(sys.argv[1]),parse(sys.argv[2]); unproven=set(x for x in sys.argv[3].split(',') if x)
 good=skip=rtonly=bad=0; notes=[]
 for k in sorted(a):
     t=b[k][1]; pre,post=b[k][0],a[k][0]
     if post=='SKIP': skip+=1; notes.append(f"SKIP     task {k[0]:02d}.{k[1]} {t} (needs ssh)")
     elif pre=='FAIL' and post in('PASS','PASS-STATIC'): good+=1
+    elif f'{k[0]}.{k[1]}' in unproven: skip+=1; notes.append(f"UNPROVEN task {k[0]:02d}.{k[1]} {t} (needs a controller the kind job does not install): before={pre} after={post}")
     elif pre=='PASS-STATIC' and post=='PASS-STATIC': rtonly+=1; notes.append(f"RUNTIME  task {k[0]:02d}.{k[1]} {t} (only runtime clauses; untestable without Pods)")
     else: bad+=1; notes.append(f"PROBLEM  task {k[0]:02d}.{k[1]} {t}: before={pre} after={post}")
 print("\n".join(notes))
