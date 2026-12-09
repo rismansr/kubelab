@@ -1,13 +1,14 @@
 Tool versions: kubernetes-validate 1.37.0 (schemas for Kubernetes 1.37, --strict), shellcheck-py (shellcheck -S warning), bash -n
-Run date: 2026-12-09. Source of truth for exam version: LF CKA page "The exam is based on Kubernetes v1.37"; dl.k8s.io stable = v1.37.4.
+Run date: 2026-12-09. Exam version: LF CKA page "The exam is based on Kubernetes v1.37"; dl.k8s.io stable = v1.37.4.
 
 LESSON YAML (dist/data.js + dist/extra.js, 11 manifests, 13 documents)
-  00 Role, 01 Deployment, 02 Service, 03 PVC, 04 Pod, 05 NetworkPolicy, 06 HPA (autoscaling/v2),
-  07 PDB (policy/v1), 08 Ingress, 10 static PV+PVC ........................ passed --strict at 1.37
-  09 Gateway + HTTPRoute (gateway.networking.k8s.io/v1) ................... WARN: no core schema (CRD); validated
-     separately by applying Gateway API v1.4.0 standard CRDs to the live API server and creating the objects: accepted.
+  10 manifests ............................................................ passed --strict at 1.37
+  09 Gateway + HTTPRoute (gateway.networking.k8s.io/v1) ................... WARN: no core schema (CRD); accepted by a live API server
+     after installing Gateway API v1.4.0 standard CRDs.
 
-SETUP-SCRIPT EMBEDDED RESOURCES (dist/exam.js fixtureScript, all 25 tasks -> 23 heredocs)
-  Deployment (15x), Service (7x), CustomResourceDefinition (1x) ........... passed --strict at 1.37
+SETUP-SCRIPT EMBEDDED RESOURCES (all 50 tasks -> 35 heredocs)
+  Deployment x23, Service x9, Pod x1, NetworkPolicy x1, CustomResourceDefinition x1 ... all passed --strict at 1.37
 
-GENERATED SCRIPTS: setup-all.sh, setup-20.sh, cleanup.sh .................. bash -n OK; shellcheck -S warning: 0 findings
+GENERATED SCRIPTS (setup-all, check-all, setup-20, check-20, cleanup) and every generated break.sh
+  bash -n OK; shellcheck -S warning: 0 findings.
+HARNESS SCRIPTS (solve-and-check.sh, sandbox.sh): shellcheck -S warning: 0 findings.

@@ -1,25 +1,26 @@
-0   RBAC                               before=FAIL after=PASS solve_rc=0  OK
-1   Kustomize                          before=FAIL after=PASS solve_rc=0  OK
-2   Helm                               before=FAIL after=PASS solve_rc=0  OK
-3   runtime.tsv                        before=FAIL after=PASS solve_rc=0  OK
-4   kubeadm config                     before=FAIL after=PASS solve_rc=0  OK
-5   CRD                                before=FAIL after=PASS solve_rc=0  OK
-6   ConfigMap env                      before=FAIL after=PASS solve_rc=0  OK
-7   HPA                                before=FAIL after=PASS solve_rc=0  OK
-8   readiness probe                    before=FAIL after=PASS solve_rc=0  OK
-9   node affinity                      before=FAIL after=PASS solve_rc=0  OK
-10  NodePort                           before=FAIL after=PASS solve_rc=0  OK
-11  NetworkPolicy                      before=FAIL after=PASS solve_rc=0  OK
-12  Ingress                            before=FAIL after=PASS solve_rc=0  OK
-13  Gateway/HTTPRoute                  before=FAIL after=PASS solve_rc=0  OK
-15  PVC+Pod                            before=FAIL after=PASS solve_rc=0  OK
-16  StorageClass                       before=FAIL after=PASS solve_rc=0  OK
-17  emptyDir                           before=FAIL after=PASS solve_rc=0  OK
-18  svc-selector                       before=FAIL after=PASS solve_rc=0  OK
-19  bad-image                          before=FAIL after=PASS solve_rc=0  OK
-20  unschedulable                      before=FAIL after=PASS solve_rc=0  OK
-21  bad-probe                          before=FAIL after=PASS solve_rc=0  OK
-22  restarts                           before=FAIL after=PASS solve_rc=0  OK
-23  missing-cm                         before=FAIL after=PASS solve_rc=0  OK
-24  svc-port                           before=FAIL after=PASS solve_rc=0  OK
----- OK=24 PROBLEM=0 (tasks 14 DNS lookup needs a running CoreDNS+Pods: not testable here)
+RUNTIME  task 07.1 Application configuration (only runtime clauses; untestable without Pods)
+RUNTIME  task 10.1 Workload placement (only runtime clauses; untestable without Pods)
+RUNTIME  task 11.1 Expose a Service (only runtime clauses; untestable without Pods)
+RUNTIME  task 12.1 Backend isolation (only runtime clauses; untestable without Pods)
+RUNTIME  task 13.1 HTTP routing with Ingress (only runtime clauses; untestable without Pods)
+RUNTIME  task 14.1 Gateway API routing (only runtime clauses; untestable without Pods)
+RUNTIME  task 16.1 Dynamic volume provisioning (only runtime clauses; untestable without Pods)
+RUNTIME  task 18.1 Share temporary storage between containers (only runtime clauses; untestable without Pods)
+RUNTIME  task 19.1 Service with no backends (only runtime clauses; untestable without Pods)
+RUNTIME  task 20.1 Stalled rollout (only runtime clauses; untestable without Pods)
+RUNTIME  task 21.1 Unschedulable Pod (only runtime clauses; untestable without Pods)
+RUNTIME  task 22.1 Readiness probe failure (only runtime clauses; untestable without Pods)
+RUNTIME  task 24.1 Missing startup configuration (only runtime clauses; untestable without Pods)
+RUNTIME  task 25.1 Incorrect backend port (only runtime clauses; untestable without Pods)
+SKIP     task 29.0 etcd backup and restore (needs ssh)
+SKIP     task 29.1 etcd backup and restore (needs ssh)
+SKIP     task 31.1 Certificate expiry (needs ssh)
+RUNTIME  task 33.1 Rolling update strategy and rollback (only runtime clauses; untestable without Pods)
+SKIP     task 42.0 Worker not Ready (needs ssh)
+SKIP     task 43.0 Scheduler down (needs ssh)
+RUNTIME  task 43.1 Scheduler down (only runtime clauses; untestable without Pods)
+RUNTIME  task 44.1 Busiest Pod (only runtime clauses; untestable without Pods)
+RUNTIME  task 45.1 Drain a node (only runtime clauses; untestable without Pods)
+RUNTIME  task 47.1 Policy blocks the backend (only runtime clauses; untestable without Pods)
+SKIP     task 48.1 Node prerequisites audit (needs ssh)
+---- outcomes: 100  verified FAIL->PASS: 75  runtime-only: 19  skipped (ssh): 6  problems: 0

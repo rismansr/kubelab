@@ -1,0 +1,175 @@
+// Topics appended after the original lessons so saved progress ids (group-index) keep pointing at the same lessons.
+// Field order matches the other lessons: title, what & why, mnemonic, commands, practice, verification, mistakes, tip.
+const moreTopics = [
+  [ // Cluster Architecture, Installation & Configuration
+    [
+      "ClusterRoles & cluster-wide RBAC",
+      "A ClusterRole defines permissions for cluster-scoped resources such as nodes, or reusable rules for any namespace. A ClusterRoleBinding grants it everywhere. A RoleBinding that points at a ClusterRole grants it in one namespace only.",
+      "Cluster scope needs ClusterRole + ClusterRoleBinding.",
+      "kubectl create serviceaccount auditor -n lab\nkubectl create clusterrole node-reader --verb=get,list,watch --resource=nodes\nkubectl create clusterrolebinding node-reader --clusterrole=node-reader --serviceaccount=lab:auditor\nkubectl create rolebinding auditor-view --clusterrole=view --serviceaccount=lab:auditor -n lab",
+      "Let the auditor ServiceAccount list nodes cluster-wide and read most objects in lab only.",
+      "kubectl auth can-i list nodes --as=system:serviceaccount:lab:auditor\nkubectl auth can-i delete nodes --as=system:serviceaccount:lab:auditor\nkubectl api-resources --namespaced=false",
+      "Using a RoleBinding for a cluster-scoped resource such as nodes. It has no effect.",
+      "Run kubectl api-resources --namespaced=false to see which kinds are cluster-scoped."
+    ],
+    [
+      "Node prerequisites for kubeadm",
+      "kubeadm checks the node before it installs anything. Swap must be off, the br_netfilter and overlay modules must load, IPv4 forwarding must be on, and the container runtime and kubelet must use the same cgroup driver (systemd).",
+      "Swap off, modules on, forwarding on, one cgroup driver.",
+      "swapon --show\nsudo swapoff -a\nsudo modprobe overlay br_netfilter\nsudo sysctl -w net.ipv4.ip_forward=1 net.bridge.bridge-nf-call-iptables=1\ngrep -n SystemdCgroup /etc/containerd/config.toml\nsudo kubeadm init phase preflight",
+      "On a clean lab VM, fix every preflight error without using --ignore-preflight-errors.",
+      "sudo kubeadm init phase preflight\nlsmod | grep br_netfilter\nsysctl net.ipv4.ip_forward",
+      "Turning swap off for the current boot only, so it returns after a reboot (also edit /etc/fstab). Persist modules and sysctls in /etc/modules-load.d and /etc/sysctl.d.",
+      "The first preflight error names the setting. Fix it, then run the phase again."
+    ],
+    [
+      "Certificates with kubeadm",
+      "kubeadm creates the control-plane certificates with a one-year lifetime. kubeadm certs reports and renews them. The API server and other static Pods must restart to load renewed files.",
+      "Check → renew → restart the static Pods.",
+      "sudo kubeadm certs check-expiration\nsudo openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -enddate\nsudo kubeadm certs renew apiserver\nsudo kubeadm certs renew all",
+      "Find which certificate expires first and renew only that one.",
+      "sudo kubeadm certs check-expiration\nkubectl get --raw=/readyz",
+      "Renewing a certificate and not restarting the control-plane Pods, so the old certificate stays in use.",
+      "The EXPIRES and RESIDUAL TIME columns identify the certificate. A CA is listed separately."
+    ],
+    [
+      "kubeconfig & contexts",
+      "A kubeconfig file lists clusters, users and contexts. A context ties one cluster, one user and an optional namespace together. Every exam task names the context to use.",
+      "Cluster + user + namespace = context.",
+      "kubectl config get-contexts\nkubectl config use-context lab\nkubectl config set-context --current --namespace=lab\nkubectl config view --minify",
+      "Switch to a second context and confirm which cluster and namespace your next command will use.",
+      "kubectl config current-context\nkubectl config view --minify -o jsonpath='{..namespace}'",
+      "Fixing the right object in the wrong cluster because the context was not switched.",
+      "Set the context before every task and confirm it with kubectl config current-context."
+    ]
+  ],
+  [ // Workloads & Scheduling
+    [
+      "Taints, tolerations & node maintenance",
+      "A taint repels Pods from a node unless they tolerate it. Cordon marks a node unschedulable. Drain also evicts its Pods, except DaemonSet Pods when you pass --ignore-daemonsets.",
+      "Taint repels, toleration permits, drain empties.",
+      "kubectl taint nodes worker-1 dedicated=lab:NoSchedule\nkubectl taint nodes worker-1 dedicated=lab:NoSchedule-\nkubectl cordon worker-1\nkubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data\nkubectl uncordon worker-1",
+      "Taint one worker, run a Pod that tolerates the taint and is pinned to the node, then remove the taint.",
+      "kubectl describe node worker-1 | grep -A2 Taints\nkubectl get pods -n lab -o wide",
+      "Forgetting the trailing dash that removes a taint, or draining without --ignore-daemonsets.",
+      "A toleration permits a node. It does not choose one. Add a nodeSelector to pin the Pod."
+    ],
+    [
+      "ResourceQuota & LimitRange",
+      "A ResourceQuota caps the total objects or resources a namespace can use. A LimitRange sets default and maximum requests and limits for each container. The two work together: a quota on CPU requires containers to declare requests, and the LimitRange can supply them.",
+      "Quota caps the namespace. LimitRange sets container defaults.",
+      "kubectl create quota cap --hard=pods=3,requests.cpu=500m -n lab\nkubectl describe resourcequota cap -n lab\nkubectl explain limitrange.spec.limits\nkubectl get limitrange -n lab",
+      "Cap lab at three Pods and give every container a default CPU request of 50m and limit of 100m.",
+      "kubectl describe resourcequota cap -n lab\nkubectl describe limitrange -n lab",
+      "Creating a CPU quota and then wondering why Pods without requests are rejected.",
+      "Create the LimitRange before the workloads so defaults are applied at admission."
+    ],
+    [
+      "StatefulSets, DaemonSets, Jobs & CronJobs",
+      "A StatefulSet gives each replica a stable name and its own volume. A DaemonSet runs one Pod per node. A Job runs to completion and a CronJob creates Jobs on a schedule.",
+      "Stable identity, one per node, run once, run on a clock.",
+      "kubectl create job once --image=busybox:1.36 -n lab -- echo done\nkubectl create cronjob tick --image=busybox:1.36 --schedule='*/5 * * * *' -n lab -- echo tick\nkubectl create deployment agent --image=nginx:stable --dry-run=client -o yaml\nkubectl get sts,ds,job,cronjob -n lab",
+      "Run a CronJob every five minutes. Then write a StatefulSet with a headless Service and a volumeClaimTemplate, using kubectl explain for the fields.",
+      "kubectl get cronjob tick -n lab\nkubectl explain statefulset.spec.volumeClaimTemplates",
+      "Forgetting that a StatefulSet needs serviceName pointing at a headless Service (clusterIP: None).",
+      "There is no kubectl create command for a DaemonSet. Generate a Deployment manifest, change the kind and delete replicas and strategy."
+    ],
+    [
+      "Init containers & topology spread",
+      "Init containers run to completion, in order, before the app containers start. A topologySpreadConstraint spreads replicas across nodes or zones so one failure does not take them all.",
+      "Init first. Spread to survive.",
+      "kubectl explain pod.spec.initContainers\nkubectl explain pod.spec.topologySpreadConstraints\nkubectl get pods -n lab -o wide",
+      "Add an init container that writes a file into an emptyDir the app container reads. Spread three replicas across nodes.",
+      "kubectl describe pod -n lab -l app=web\nkubectl logs -n lab <pod> -c <init-container>",
+      "Reading the main container logs when the Pod is stuck in Init and the failure is in an init container.",
+      "A Pod in Init:0/1 means an init container has not finished. Check its logs with -c."
+    ]
+  ],
+  [ // Services & Networking
+    [
+      "NetworkPolicy egress, namespaces & ipBlock",
+      "A policy that lists Egress restricts outbound traffic from the selected Pods. Peers can be Pods, namespaces or IP ranges. Selectors in one list item combine with AND. Separate items combine with OR.",
+      "One item = AND. Two items = OR.",
+      "kubectl label namespace lab team=a\nkubectl get netpol -A\nkubectl explain networkpolicy.spec.egress.to\nkubectl describe netpol client-egress -n lab",
+      "Allow Pods labeled role=client to reach app=api on TCP 80 and cluster DNS, and nothing else.",
+      "kubectl exec -n lab client -- wget -T 3 -qO- http://api\nkubectl exec -n lab client -- wget -T 3 -qO- http://1.1.1.1",
+      "Blocking all egress and forgetting DNS on UDP and TCP 53, so every name lookup fails.",
+      "Match a namespace with the automatic label kubernetes.io/metadata.name."
+    ],
+    [
+      "CoreDNS configuration",
+      "CoreDNS reads its Corefile from the coredns ConfigMap in kube-system. The forward plugin sends names outside the cluster domain to an upstream resolver. Pods get the kube-dns Service address in /etc/resolv.conf.",
+      "Corefile in a ConfigMap, Service named kube-dns.",
+      "kubectl -n kube-system get cm coredns -o yaml\nkubectl -n kube-system get svc kube-dns\nkubectl -n kube-system rollout restart deploy/coredns\nkubectl exec -n lab dns-test -- cat /etc/resolv.conf",
+      "Read the upstream resolver from the Corefile and confirm that a Pod's resolv.conf points to the kube-dns ClusterIP.",
+      "kubectl -n kube-system get pods -l k8s-app=kube-dns\nkubectl exec -n lab dns-test -- nslookup kubernetes.default",
+      "Editing the Corefile and not restarting CoreDNS when the reload plugin is absent.",
+      "Compare an in-cluster name with an external name to see which part of the Corefile fails."
+    ],
+    [
+      "kube-proxy & Service routing",
+      "kube-proxy programs each node so that a Service address reaches a ready backend. If Pod-to-Pod traffic works but Service addresses do not, check kube-proxy and the node's rules.",
+      "Pod works, ClusterIP fails: look at kube-proxy.",
+      "kubectl -n kube-system get ds kube-proxy\nkubectl -n kube-system logs ds/kube-proxy --tail=30\nkubectl -n kube-system get cm kube-proxy -o yaml\nsudo iptables-save | grep web",
+      "Compare a connection to a Pod IP with a connection to the Service ClusterIP from the same client.",
+      "kubectl get pods -n lab -o wide\nkubectl get svc web -n lab",
+      "Blaming kube-proxy before checking the Service selector and EndpointSlices.",
+      "Test Pod IP, ClusterIP and nodePort separately to find the failing hop."
+    ]
+  ],
+  [ // Storage
+    [
+      "Volume expansion & Secret, ConfigMap and projected volumes",
+      "A claim can grow only if its StorageClass sets allowVolumeExpansion: true. ConfigMaps and Secrets can be mounted as files, and a projected volume combines several sources in one directory.",
+      "Expand if the class allows. Mount config as files.",
+      "kubectl get sc -o custom-columns=NAME:.metadata.name,EXPAND:.allowVolumeExpansion\nkubectl patch pvc data -n lab -p '{\"spec\":{\"resources\":{\"requests\":{\"storage\":\"2Gi\"}}}}'\nkubectl explain pod.spec.volumes.projected.sources",
+      "Grow the data claim from 1Gi to 2Gi, then mount a ConfigMap and a Secret under one projected volume.",
+      "kubectl get pvc data -n lab\nkubectl describe pvc data -n lab",
+      "Trying to shrink a claim, or expanding when the class does not allow it.",
+      "A filesystem resize may wait until the Pod restarts. Read the PVC conditions."
+    ]
+  ],
+  [ // Troubleshooting
+    [
+      "Scheduler, controller-manager & etcd failures",
+      "Each control-plane component has a recognisable symptom. With the scheduler down, new Pods stay Pending and no FailedScheduling event appears. With the controller-manager down, Deployments create no ReplicaSets. With etcd down, the API server fails.",
+      "No scheduling events: scheduler. No ReplicaSets: controller-manager. API errors: etcd.",
+      "kubectl get pods -n kube-system -o wide\nsudo ls /etc/kubernetes/manifests\nsudo crictl ps -a --name kube-scheduler\nsudo crictl logs <container-id>\nkubectl get lease -n kube-system",
+      "On a lab control plane with a broken scheduler manifest, find the faulty flag from the container logs and correct it.",
+      "kubectl get pods -n kube-system -l component=kube-scheduler\nkubectl get pod <pending-pod> -o wide",
+      "Looking for FailedScheduling events when the scheduler itself is not running.",
+      "Edit manifests in /etc/kubernetes/manifests with a copy kept outside the directory."
+    ],
+    [
+      "Installing and checking the Metrics API",
+      "kubectl top reads the Metrics API, which Metrics Server provides. If the APIService is not Available, top fails and HPAs report unknown targets.",
+      "APIService Available, then top works.",
+      "kubectl get apiservice v1beta1.metrics.k8s.io\nkubectl -n kube-system get deploy metrics-server\nkubectl top nodes\nkubectl top pod -n lab --sort-by=cpu",
+      "Find the busiest Pod in lab by CPU and write its name to a file.",
+      "kubectl top pod -n lab --sort-by=cpu --no-headers | head -1",
+      "Reading kubectl top immediately after a start, before the first metrics sample exists.",
+      "If top reports the metrics API is not available, read the metrics-server logs."
+    ],
+    [
+      "Container logs with several containers",
+      "A Pod can have several containers, and the previous instance of a container keeps its own log. Select the container and instance explicitly.",
+      "Pod, container, instance.",
+      "kubectl logs twin -c b -n lab\nkubectl logs twin --all-containers --prefix -n lab\nkubectl logs deploy/web --since=10m -n lab\nkubectl get events -n lab --field-selector type=Warning",
+      "Save only container b of a two-container Pod to a file.",
+      "kubectl logs twin -c b -n lab | head",
+      "Forgetting -c on a multi-container Pod and reading the default container.",
+      "kubectl logs --all-containers --prefix labels every line with its container."
+    ],
+    [
+      "NetworkPolicy and connectivity troubleshooting",
+      "When Service endpoints are healthy but a client times out, a NetworkPolicy may drop the traffic. Policies add up: any policy that selects a Pod and allows the traffic admits it.",
+      "Endpoints fine, timeout: policies.",
+      "kubectl get netpol -n lab\nkubectl describe netpol -n lab\nkubectl exec -n lab client -- wget -T 3 -qO- http://api\nkubectl get pods -n lab --show-labels",
+      "A deny-all policy blocks the client. Add a second policy that admits the client, without deleting the first.",
+      "kubectl exec -n lab client -- wget -T 3 -qO- http://api",
+      "Deleting the deny-all policy, which removes a security control instead of adding an allow rule.",
+      "Compare the Pod labels with the policy selectors before changing anything."
+    ]
+  ]
+];
+moreTopics.forEach((group, index) => domains[index][4].push(...group));

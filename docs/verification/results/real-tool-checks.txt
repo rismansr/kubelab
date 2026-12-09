@@ -1,0 +1,13 @@
+Run 2026-12-09 with real binaries (Kubernetes v1.37.4, etcd 3.6.4), not mocks.
+
+kubeadm config validate (v1.37.4):   v1beta3 -> rejected ("old API spec"), v1beta4 -> ok, v1beta5 -> unknown
+kubeadm init phase certs all --cert-dir D ; kubeadm certs check-expiration --cert-dir D
+  apiserver   Dec 09, 2027 11:44 UTC   364d   ca   no
+  -> the "Certificate expiry" check regex ('Mon DD, YYYY HH:MM UTC') and awk columns ($2..$6) match this output.
+
+etcd (lesson "etcd snapshots", commands as written, plain-HTTP endpoint instead of the kubeadm TLS flags):
+  etcdctl --endpoints=... snapshot save ./cka-etcd.db         -> Snapshot saved
+  etcdutl snapshot status ./cka-etcd.db -w table              -> HASH/REVISION/TOTAL KEYS/TOTAL SIZE/VERSION table
+  etcdutl snapshot restore ./cka-etcd.db --data-dir ./etcd-restore -> restored; member/{snap,wal} created
+  -> the "etcd backup and restore" check (etcdutl status, then test -d <dir>/member) is consistent with this.
+Not run: the kubeadm TLS flags of the lesson (--cacert/--cert/--key), which need a kubeadm control plane.

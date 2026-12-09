@@ -2,7 +2,8 @@
 
 A static, build-free study workspace for the Certified Kubernetes Administrator (CKA) exam:
 topic map with mastery tracking, command reference, YAML examples, hands-on practice,
-30-minute quick drills and a 20-task / 120-minute self-assessed mock exam.
+30-minute quick drills and a 20-task / 120-minute mock exam drawn from a pool of 50 tasks and graded by a generated check script.
+Content and checks are validated against Kubernetes v1.37.4 (see `docs/`).
 
 Everything runs in the browser. Progress is stored in `localStorage` (`kube.study.v1`);
 use **Export / Import progress** on the Overview page to back it up or move it between browsers.
@@ -13,11 +14,14 @@ use **Export / Import progress** on the Overview page to back it up or move it b
 | --- | --- |
 | `dist/index.html` | App shell |
 | `dist/data.js`, `dist/extra.js` | Domains, lessons, YAML manifests, exam guide |
-| `dist/exam.js` | Full mock exam: task pool, setup-script generator, grading |
+| `dist/exam.js`, `dist/exam-extra.js` | Full mock exam: task pool, setup-script, check-script and cleanup generators, weighted scoring |
+| `dist/topics-more.js` | Lessons appended after the originals (ids never change) |
 | `dist/local-edits.js` | Migration of lesson/YAML edits saved by older versions |
 | `dist/app.js`, `dist/style.css` | UI and styling |
 | `dist/_headers` | Security headers served by Cloudflare |
 | `wrangler.jsonc` | Cloudflare Workers static-assets config |
+| `docs/` | CKA review, coverage matrix, and the verification harness (`docs/verification/README.md`) |
+| `.github/workflows/verify.yml` | CI: invariants, schema validation, shellcheck, UI smoke test, API-server harness |
 
 ## Run locally
 
@@ -38,3 +42,12 @@ Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
 `localStorage` is per origin. In the browser console of the old site run
 `copy(localStorage['kube.study.v1'])`, save the clipboard as `progress.json`, then use
 **Import progress** on the new site.
+
+## Mock exam workflow
+
+1. **Full exam → Prepare exam package.** Tick the box if your lab has `ssh` and `sudo` access to a control-plane node and a worker; this adds etcd, kubelet, scheduler, certificate and upgrade-planning tasks.
+2. Download the setup script and run it: `bash KEY-setup.sh LAB_CONTEXT ['ssh cp' 'ssh worker']`. Fault tasks write a `break.sh` into their task directory; run it only when you start that task.
+3. Start the 120-minute timer and work through the tasks.
+4. After submitting, download `KEY-check.sh`, run it from the same directory (`bash KEY-check.sh LAB_CONTEXT ['ssh cp' 'ssh worker']`), and paste its `RESULT_JSON` line into the review page. Outcomes marked `SKIP` are yours to grade by hand.
+
+Saved lesson edits take precedence over updated lesson text, so reset a lesson to default to see changes.

@@ -1,10 +1,24 @@
-0-0  rc=0  RBAC                               
-0-0  rc=0  RBAC                               
-1-0  rc=1  Deployments & rollouts             kubectl create deployment web --image=nginx:stable --replicas=3 -n lab  =>  error: failed to create deployment: deployments.apps "web" already exists
-1-2  rc=0  ConfigMaps                         
-1-2  rc=0  ConfigMaps                         
-1-3  rc=0  Secrets & workload configuration   
-1-3  rc=0  Secrets & workload configuration   
-1-4  rc=0  HPA & Metrics Server               
-2-0  rc=1  Services & EndpointSlices          kubectl expose deploy web --port=80 --target-port=80 -n lab  =>  Error from server (AlreadyExists): services "web" already exists
-2-3  rc=0  Pod connectivity & Service types   
+0-0	rc=0	RBAC	kubectl create role pod-reader --verb=get,list --resource=pods -n lab
+0-0	rc=0	RBAC	kubectl create rolebinding pod-reader-binding --role=pod-reader --user=ana -n lab
+0-4	rc=0	Node upgrades & maintenance	kubectl drain n1 --ignore-daemonsets --delete-emptydir-data
+0-4	rc=0	Node upgrades & maintenance	kubectl uncordon n1
+0-9	rc=0	ClusterRoles & cluster-wide RBAC	kubectl create serviceaccount auditor -n lab
+0-9	rc=0	ClusterRoles & cluster-wide RBAC	kubectl create clusterrole node-reader --verb=get,list,watch --resource=nodes
+0-9	rc=0	ClusterRoles & cluster-wide RBAC	kubectl create clusterrolebinding node-reader --clusterrole=node-reader --serviceaccount=lab:auditor
+0-9	rc=0	ClusterRoles & cluster-wide RBAC	kubectl create rolebinding auditor-view --clusterrole=view --serviceaccount=lab:auditor -n lab
+1-0	rc=0	Deployments & rollouts	kubectl create deployment web --image=nginx:stable --replicas=3 -n lab
+1-2	rc=0	ConfigMaps	kubectl create configmap settings --from-literal=MODE=lab -n lab
+1-2	rc=0	ConfigMaps	kubectl set env deploy/web --from=configmap/settings -n lab
+1-3	rc=0	Secrets & workload configuration	kubectl create secret generic app-secret --from-literal=TOKEN=lab-demo -n lab
+1-3	rc=0	Secrets & workload configuration	kubectl set env deploy/web --from=secret/app-secret -n lab
+1-4	rc=0	HPA & Metrics Server	kubectl autoscale deployment web -n lab --cpu-percent=60 --min=2 --max=5
+1-7	rc=0	Taints, tolerations & node maintenance	kubectl taint nodes n1 dedicated=lab:NoSchedule
+1-7	rc=0	Taints, tolerations & node maintenance	kubectl taint nodes n1 dedicated=lab:NoSchedule-
+1-7	rc=0	Taints, tolerations & node maintenance	kubectl cordon n1
+1-8	rc=0	ResourceQuota & LimitRange	kubectl create quota cap --hard=pods=3,requests.cpu=500m -n lab
+1-9	rc=0	StatefulSets, DaemonSets, Jobs & CronJobs	kubectl create job once --image=busybox:1.36 -n lab -- echo done
+1-9	rc=0	StatefulSets, DaemonSets, Jobs & CronJobs	kubectl create cronjob tick --image=busybox:1.36 --schedule='*/5 * * * *' -n lab -- echo tick
+2-0	rc=0	Services & EndpointSlices	kubectl expose deploy web --port=80 --target-port=80 -n lab
+2-3	rc=0	Pod connectivity & Service types	kubectl expose deployment web -n lab --name=web-node --type=NodePort --port=80
+2-6	rc=0	NetworkPolicy egress, namespaces & ipBlock	kubectl label namespace lab team=a
+3-4	rc=1	Volume expansion & Secret, ConfigMap and projected volumes	kubectl patch pvc data -n lab -p '{"spec":{"resources":{"requests":{"storage":"2Gi"}}}}'

@@ -1,0 +1,12 @@
+PASS a draw has 20 tasks
+PASS draw allocation equals the official domain weights (25/15/20/10/30)
+PASS domain weights sum to 100
+PASS every task has a machine check
+PASS every check has exactly 2 outcomes and no dollar-brace sequences
+PASS task titles are unique
+PASS pools are large enough with and without node access: 15,10,8,4,13 / 11,10,8,4,11
+PASS expected overlap between two exams with node access <= 50% (42%)
+PASS expected overlap between two exams without node access <= 55% (47%)
+PASS every lesson has the 8 required string fields
+PASS manifests, names and notes line up
+PASS validated Kubernetes version is pinned: 1.37.4

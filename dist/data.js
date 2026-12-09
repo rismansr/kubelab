@@ -217,3 +217,5 @@ spec:
   - name: tools
     image: busybox:1.36
     command: ["sleep", "3600"]`];
+// Kubernetes release the lessons, manifests and mock-exam checks were validated against (see docs/verification).
+const targetVersion = '1.37.4';

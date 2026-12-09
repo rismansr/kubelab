@@ -1,6 +1,49 @@
 # KubeLab as a CKA study guide: review against primary sources
 
-Reviewed 2026-12-09. Scope: `dist/data.js`, `dist/extra.js`, `dist/exam.js`, `dist/app.js`. No file in `dist/` was changed.
+Reviewed 2026-12-09. Scope: `dist/data.js`, `dist/extra.js`, `dist/exam.js`, `dist/app.js`. The review itself changed nothing in `dist/`; the fixes below did.
+
+## Status after fixes (2026-12-09)
+
+All ten findings are addressed in `dist/` and re-verified. Original findings stay below for the record, each marked with its fix.
+
+| # | Finding | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | Self-assessed grading | **Fixed** | `exam-extra.js` generates `KEY-check.sh` (2 outcomes per task, 50 tasks). The review page downloads it and imports its `RESULT_JSON`. Harness: 100 outcomes, **75 verified FAIL→PASS**, 19 runtime-only, 6 need ssh, **0 problems** (`results/solve-and-check.txt`) |
+| 2 | No node/control-plane tasks | **Fixed** | 6 node-level tasks (etcd backup+restore, upgrade plan, cert expiry, node prerequisites, worker NotReady, scheduler down) and 5 more API-level tasks for the gaps (drain, busiest Pod, container logs, CSI inventory, endpoint inventory). Coverage: 0 competencies with no task |
+| 3 | No ssh workflow | **Fixed** | Opt-in "ssh and sudo access" box; setup and check scripts take `'ssh cp' 'ssh worker'`; faults live in a per-task `break.sh` so one fault cannot disturb other tasks |
+| 4 | Little variety | **Fixed** | Pool 25 → 50. Expected overlap between two exams 80% → 42% (47% without node access) |
+| 5 | Lesson gaps | **Fixed** | 16 new lessons (ClusterRole, egress, StatefulSet/Job/CronJob, node prerequisites, control-plane failures, ...); etcd lesson now has `restore`, upgrade lesson has the full package sequence; coverage 22 covered / 5 partial / 0 none |
+| 6 | Lesson/guide collision | **Fixed** | Guide applies only `dns-test`; YAML notes say "use either". Lessons re-run in learner order: 23 of 24 mutating commands pass, 0 `AlreadyExists` (`results/lesson-commands.txt`); the 1 failure is a PVC expansion on an unbound claim in my controller-less sandbox |
+| 7 | No version pin | **Fixed** | `targetVersion = '1.37.4'` shown on the Overview; CI workflow added (not run here, see limits) |
+| 8 | Ambiguous task 1 | **Fixed** | Task now says "Create a ServiceAccount named viewer…" |
+| 9 | Fixed scoring | **Fixed** | Tasks carry difficulty weights (4–8); each domain still totals its official weight (25/15/20/10/30). History stores per-task `max`; old entries still render |
+| 10 | Allocation correct | **Guarded** | `check-invariants.js` asserts the draw equals the LF weights |
+
+### What was verified and how
+
+| Check | Result |
+| --- | --- |
+| `docs/verification/check-invariants.js` | 12/12 pass |
+| Strict schema validation at 1.37 | 11 lesson manifests (Gateway via live CRD) and 35 setup-script resources pass |
+| shellcheck | 0 findings on generated setup/check/cleanup scripts, every `break.sh`, and the harness |
+| Real API server v1.37.4, clean state | Setup of all 50 tasks exits 0; harness 0 problems |
+| Real `kubeadm`, `etcdctl`, `etcdutl` | `check-expiration` format, restore directory layout, `v1beta3` rejection (`results/real-tool-checks.txt`) |
+| Headless Chromium (`ui-smoke.js`) | 16/16: prep with and without node access, weighted points total 100, check-script download, result import, history with and without `max`, no console errors |
+
+### What is still not proven
+
+- **19 outcomes are runtime-only** (Pod Running, rollout complete, HTTP 200, Gateway Programmed, NetworkPolicy enforcement). The generated script contains those clauses, but my API-only sandbox skips them (`STATIC=1`). They need a real cluster.
+- **6 outcomes need ssh** (etcd, certificate match, worker kubelet, scheduler manifest, node prerequisites). Their commands were checked against real tools in isolation, not on a kubeadm node.
+- **The drain check** relies on the kubelet emitting a `NodeNotSchedulable` event on cordon; not observed here.
+- **The CI workflow** parses as YAML but has not run on GitHub.
+- **Reference answers for a few tasks are derived** (DNS files, upgrade plan text, busiest Pod name) because a real run needs Pods or ssh.
+- **Saved lesson edits** shadow new defaults: a learner who edited a lesson keeps their text.
+- **Still Partial in the matrix (5):** DaemonSet/init-container tasks, `kubeadm init/join`, HA control-plane join, operator install, CoreDNS Corefile editing.
+- **66-point pass mark** still unconfirmed from an LF page.
+
+---
+
+# Original review (before fixes)
 
 ## Verdict
 

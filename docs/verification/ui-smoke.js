@@ -1,0 +1,48 @@
+// Headless smoke test of the exam flow. Usage: BASE=http://localhost:8099 node ui-smoke.js  (serve dist/ first)
+const { chromium } = require('playwright');
+const BASE = process.env.BASE || 'http://localhost:8099';
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ acceptDownloads: true }); const p = await ctx.newPage();
+  const errs = []; p.on('console', m => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', e => errs.push('pageerror: ' + e.message));
+  const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) process.exitCode = 1; };
+  await p.goto(BASE + '/#overview'); await p.waitForSelector('h1');
+  ok((await p.textContent('.hero')).includes('Kubernetes v1.37.4'), 'overview shows validated version');
+  ok(await p.evaluate(() => topics.length) === 48, 'topic count 48 (was 25 + 23 new... got ' + await p.evaluate(() => topics.length) + ')');
+  // legacy progress survives: ids are unchanged for the first lessons
+  ok(await p.evaluate(() => topics[0].v[0] === 'RBAC' && topics[9].v[0] === 'ClusterRoles & cluster-wide RBAC'), 'old ids stable, new topics appended');
+  // --- exam without node access
+  await p.goto(BASE + '/#full-exam'); await p.waitForSelector('#hasnodes');
+  await p.click('text=Prepare exam package'); await p.waitForSelector('text=Prepare your exam');
+  const noNodes = await p.evaluate(() => state.exam.order.filter(id => examNeedsNode(examCases[id][1])));
+  ok(await p.evaluate(() => state.exam.order.length) === 20 && noNodes.length === 0, '20 tasks, none need node access when box unticked');
+  ok(await p.evaluate(() => allocation.every((c, g) => state.exam.order.filter(id => examCases[id][0] === g).length === c)), 'draw keeps 5/3/4/2/6 per domain');
+  const setup = await p.evaluate(() => fixtureScript(state.exam)); ok(!/ssh CONTROL/.test(await p.content()), 'no ssh args shown without nodes');
+  await p.click('text=Discard exam'); await p.click('text=Discard exam >> nth=1').catch(() => {}); await p.evaluate(() => { delete state.exam; save(); render(); });
+  // --- exam with node access
+  await p.goto(BASE + '/#full-exam'); await p.reload(); await p.waitForSelector('#hasnodes'); await p.check('#hasnodes');
+  await p.click('text=Prepare exam package'); await p.waitForSelector('text=Prepare your exam');
+  ok((await p.textContent('#app')).includes("'ssh CONTROL_PLANE' 'ssh WORKER'"), 'prep screen shows ssh arguments when node access ticked');
+  await p.click('text=Start exam'); await p.waitForSelector('#examclock');
+  const taskHead = await p.textContent('.ey'); ok(/TASK 1 \/ 20 .* POINTS/.test(taskHead.replace(/\s+/g,' ')), 'task header shows weighted points: ' + taskHead.replace(/\s+/g,' '));
+  const total = await p.evaluate(() => examPoints(state.exam).reduce((a, b) => a + b, 0)); ok(Math.abs(total - 100) < 1e-6, 'weighted points total ' + total);
+  await p.click('text=Submit exam'); await p.click('button.primary:has-text("Submit exam")'); await p.waitForSelector('text=Machine grading');
+  // check script download + content
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('text=Download check script')]);
+  const path = await dl.path(); const txt = require('fs').readFileSync(path, 'utf8');
+  ok(/RESULT_JSON/.test(txt) && txt.includes('c_19_1()'), 'check script downloaded with 20 tasks: ' + dl.suggestedFilename());
+  // apply grades: all tasks pass outcome 0, even tasks pass outcome 1
+  const json = await p.evaluate(() => JSON.stringify(Object.fromEntries(state.exam.order.flatMap((_, i) => [[i + '-0', true], [i + '-1', i % 2 === 0]]))));
+  await p.fill('#grades', 'noise\nRESULT_JSON=' + json + '\n'); await p.click('text=Apply results'); await p.waitForSelector('text=Results applied'); await p.click('dialog button:has-text("OK")');
+  ok(await p.evaluate(() => Object.keys(state.exam.grades).length) === 40, 'import filled 40 outcomes');
+  await p.click('text=Save self-assessment score'); await p.waitForSelector('text=Exam history');
+  const h = await p.evaluate(() => state.history[0]);
+  ok(h.results.length === 20 && h.results.every(r => typeof r.max === 'number'), 'history stores per-task max');
+  ok(await p.evaluate(() => state.history[0].breakdown.every((g, i) => g.max === domains[i][1])), 'breakdown max equals official domain weights');
+  const expected = await p.evaluate(() => Math.round(state.history[0].results.reduce((s, r) => s + r.points, 0)));
+  ok(h.score === expected && h.score > 0 && h.score <= 100, 'score ' + h.score + ' = sum of task points');
+  // old-format history renders and imports
+  await p.evaluate(() => { state.history.push({ date: '2026-01-01T00:00:00Z', score: 70, count: 14, total: 20, duration: 120, breakdown: domains.map(d => ({ passed: 1, total: 2, points: 3 })), results: [{ id: 0, points: 5 }, { id: 1, points: 2 }] }); save(); render(); });
+  ok((await p.textContent('#app')).includes('Observability team access · 5/5'), 'old history entry (no max) renders as n/5');
+  ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await b.close();
+})();

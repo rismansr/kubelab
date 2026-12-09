@@ -14,8 +14,8 @@ const additions = [
     [
       "Node upgrades & maintenance",
       "A kubeadm upgrade updates control plane components and cluster configuration. Draining a node evicts eligible workloads before maintenance.",
-      "Plan → drain → upgrade → uncordon.",
-      "sudo kubeadm upgrade plan\nkubectl drain worker-1 --ignore-daemonsets\nsudo kubeadm upgrade node\nkubectl uncordon worker-1",
+      "Plan → upgrade kubeadm → apply/node → drain → upgrade kubelet → uncordon.",
+      "sudo kubeadm upgrade plan\nsudo apt-mark unhold kubeadm\nsudo apt-get install -y kubeadm=<target-version>\nsudo apt-mark hold kubeadm\nsudo kubeadm upgrade apply v<target-version>   # first control-plane node only\nsudo kubeadm upgrade node   # every other node\nkubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data\nsudo apt-mark unhold kubelet kubectl\nsudo apt-get install -y kubelet=<target-version> kubectl=<target-version>\nsudo apt-mark hold kubelet kubectl\nsudo systemctl daemon-reload\nsudo systemctl restart kubelet\nkubectl uncordon worker-1",
       "Upgrade a kubeadm lab cluster by one minor version using the documented package sequence. Start with the first control plane node, then upgrade the remaining nodes.",
       "kubectl get nodes\nkubectl get --raw=/readyz",
       "Running kubeadm upgrade apply on a worker or forcing an eviction blocked by a PDB.",
@@ -53,12 +53,12 @@ const additions = [
     ],
     [
       "etcd snapshots",
-      "An etcd snapshot captures Kubernetes API data for recovery. A restore must use the intended data directory.",
-      "Take a snapshot → validate it → test an isolated restore.",
-      "sudo etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt --key=/etc/kubernetes/pki/etcd/healthcheck-client.key snapshot save /tmp/cka-etcd.db\nsudo etcdutl snapshot status /tmp/cka-etcd.db -w table",
-      "In a kubeadm lab with stacked etcd and matching tools, take a snapshot and practice restoring it to a separate empty directory.",
+      "An etcd snapshot captures Kubernetes API data for recovery. A restore writes a new data directory. To use it, point the etcd-data hostPath in the etcd static Pod manifest at that directory; the kubelet then restarts etcd.",
+      "Snapshot → validate → restore to a new directory → repoint the manifest.",
+      "sudo etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt --key=/etc/kubernetes/pki/etcd/healthcheck-client.key snapshot save /tmp/cka-etcd.db\nsudo etcdutl snapshot status /tmp/cka-etcd.db -w table\nsudo etcdutl snapshot restore /tmp/cka-etcd.db --data-dir /var/lib/etcd-restore\nsudo grep -n -B1 -A3 'name: etcd-data' /etc/kubernetes/manifests/etcd.yaml",
+      "In a kubeadm lab with stacked etcd and matching tools, take a snapshot, restore it to a separate empty directory, then change the etcd-data hostPath to that directory and wait for the control plane to return.",
       "sudo etcdutl snapshot status /tmp/cka-etcd.db -w table",
-      "Overwriting the active data directory or using certificate paths that differ from the manifest.",
+      "Restoring over the active data directory, forgetting to repoint the hostPath, or using certificate paths that differ from the manifest.",
       "Read the endpoint and TLS settings in the etcd manifest before starting."
     ]
   ],
@@ -310,8 +310,8 @@ spec:
 
 const yamlNotes = [
   "Create a RoleBinding to grant the permissions in this Role to a user or ServiceAccount.",
-  "Apply this Deployment before trying the Service and HTTP routing examples.",
-  "Check that app=web matches the Pods and that targetPort matches the container's listening port.",
+  "The manifest form of the web Deployment that the Deployments & rollouts lesson creates. Use either this manifest or the lesson command, not both, before trying the Service and HTTP routing examples.",
+  "The manifest form of the Service in the Services & EndpointSlices lesson (use one or the other). Check that app=web matches the Pods and that targetPort matches the container's listening port.",
   "This example needs a default StorageClass. Use a different claim name when repeating the exercise.",
   "Run nslookup or wget from this Pod to test the network.",
   "Use a CNI plugin that enforces NetworkPolicy. Test from two clients with different labels.",
@@ -325,7 +325,7 @@ const yamlNotes = [
 const examGuide = `
 <section class="panel">
 <h2>Prepare your lab cluster</h2>
-<p>Create the <code>lab</code> namespace. From the YAML examples, apply the <code>web</code> Deployment and Service and the <code>dns-test</code> Pod. Use a fresh lab cluster or namespace for exercises that reuse the same resource names. Use separate kubeadm VMs for installation, upgrade, high availability, and recovery practice.</p>
+<p>Create the <code>lab</code> namespace and apply only the <code>dns-test</code> Pod from the YAML examples. The first Workloads lesson creates the <code>web</code> Deployment and the first Networking lesson creates its Service, so do not apply those two manifests as well (it fails with <code>AlreadyExists</code>). Later lessons assume both exist. Use a fresh lab cluster or namespace for exercises that reuse the same resource names. Use separate kubeadm VMs for installation, upgrade, high availability, and recovery practice.</p>
 <pre>kubectl config get-contexts
 kubectl config current-context
 kubectl get nodes

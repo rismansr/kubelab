@@ -1,0 +1,16 @@
+PASS overview shows validated version
+PASS topic count 48 (was 25 + 23 new... got 48)
+PASS old ids stable, new topics appended
+PASS 20 tasks, none need node access when box unticked
+PASS draw keeps 5/3/4/2/6 per domain
+PASS no ssh args shown without nodes
+PASS prep screen shows ssh arguments when node access ticked
+PASS task header shows weighted points: TASK 1 / 20 · 5.0 POINTS
+PASS weighted points total 100
+PASS check script downloaded with 20 tasks: cka-4fad2057-check.sh
+PASS import filled 40 outcomes
+PASS history stores per-task max
+PASS breakdown max equals official domain weights
+PASS score 71 = sum of task points
+PASS old history entry (no max) renders as n/5
+PASS no console errors

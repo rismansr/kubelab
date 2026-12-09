@@ -1,0 +1,49 @@
+name: verify
+on: [push, pull_request]
+env:
+  K8S_VERSION: v1.37.4
+  K8S_MINOR: "1.37"
+  ETCD_VERSION: v3.6.4
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install kubernetes-validate shellcheck-py
+      - name: Invariants (weights, checks for every task, pool sizes, lesson shape)
+        run: node docs/verification/check-invariants.js
+      - name: Extract manifests and generated scripts
+        run: OUT=out node docs/verification/extract.js
+      - name: Strict schema validation against the pinned Kubernetes minor
+        run: kubernetes-validate --strict -k "$K8S_MINOR" out/yaml/*.yaml
+      - name: shellcheck generated scripts and the harness
+        run: shellcheck -S warning out/setup-all.sh out/check-all.sh out/setup-20.sh out/check-20.sh out/cleanup.sh docs/verification/solve-and-check.sh docs/verification/sandbox.sh
+      - name: UI smoke test
+        run: |
+          npm i --no-save playwright && npx playwright install --with-deps chromium
+          python3 -m http.server 8099 --directory dist &
+          sleep 2 && node docs/verification/ui-smoke.js
+  api-harness:
+    runs-on: ubuntu-latest
+    needs: static
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Download pinned binaries
+        run: |
+          mkdir -p "$HOME/tools" && cd "$HOME/tools"
+          for b in kubectl kube-apiserver kubeadm; do curl -fsSLo $b "https://dl.k8s.io/release/${K8S_VERSION}/bin/linux/amd64/$b" && chmod +x $b; done
+          curl -fsSL "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz" | tar xz --strip-components=1 "etcd-${ETCD_VERSION}-linux-amd64/etcd"
+          curl -fsSL https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz | tar xz --strip-components=1 linux-amd64/helm
+      - name: API-only sandbox, setup, generated checks before/after reference solutions
+        run: |
+          export PATH="$HOME/tools:$PATH"
+          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"
+          KC=$(TOOLS="$HOME/tools" WORK="$RUNNER_TEMP/w" bash "$GITHUB_WORKSPACE/docs/verification/sandbox.sh" | tail -1)
+          export KUBECONFIG="$KC"
+          OUT="$RUNNER_TEMP/out" node "$GITHUB_WORKSPACE/docs/verification/extract.js"
+          bash "$RUNNER_TEMP/out/setup-all.sh" lab
+          bash "$GITHUB_WORKSPACE/docs/verification/solve-and-check.sh" "$RUNNER_TEMP/out/check-all.sh" cka-test0001 lab
