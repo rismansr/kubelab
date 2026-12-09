@@ -130,6 +130,8 @@ jobs:
           CTX=$(kubectl config current-context)
           CHECK_DEBUG=1 CHECK_LOG="$RUNNER_TEMP/trace.log" LAB_ROOT="$PWD" bash "$RUNNER_TEMP/out/check-all.sh" "$CTX" "kindssh kind-control-plane" "kindssh kind-worker" | grep '^task' > "$RUNNER_TEMP/final.txt" || true
           grep FAIL "$RUNNER_TEMP/final.txt" || true
+          for f in "$RUNNER_TEMP"/w/cka-test0001/solve-*.log; do [ -s "$f" ] && { echo "--- $f"; tail -5 "$f"; }; done 2>/dev/null | head -60
+          kindssh kind-worker 'systemctl status kubelet --no-pager | head -12; journalctl -u kubelet -n 15 --no-pager' 2>&1 | cut -c1-220 || true
           kubectl get nodes -o wide; kubectl get pods -A --no-headers | grep -v 'Running\|Completed' | head -40
           for t in $(grep FAIL "$RUNNER_TEMP/final.txt" | awk '{print $2"."$4}' | sort -u); do
             n=${t%.*}; o=${t#*.}; echo "=== task $n outcome $o"
