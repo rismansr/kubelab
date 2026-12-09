@@ -8,7 +8,7 @@ CHECK="$(readlink -f "${1:?path to generated check script}")"; R="${2:?exam key}
 GROUP="$R.lab.example"; N=$(grep -c '^chk ' "$CHECK"); N=$(( N / 2 ))
 ns() { printf '%s-q%02d' "$R" "$(( $1 + 1 ))"; }
 # RUNTIME=1 (kind job): no STATIC, ssh shims passed to the check script (HARNESS_CP / HARNESS_W), real node name in NODE1.
-RUNTIME="${RUNTIME:-}"; NODE1="${NODE1:-n1}"; HCP="${HARNESS_CP:-}"; HW="${HARNESS_W:-}"; UNPROVEN="${KNOWN_UNPROVEN:-}"
+RUNTIME="${RUNTIME:-}"; NODE1="${NODE1:-n1}"; NODE2="${NODE2:-n2}"; HCP="${HARNESS_CP:-}"; HW="${HARNESS_W:-}"; UNPROVEN="${KNOWN_UNPROVEN:-}"
 run_checks() {
   if [ -n "$RUNTIME" ]; then LAB_ROOT="$PWD" bash "$CHECK" "$CTXARG" "$HCP" "$HW" 2>&1 | grep '^task'
   else STATIC=1 LAB_ROOT="$PWD" bash "$CHECK" "$CTXARG" 2>&1 | grep '^task'; fi
@@ -183,12 +183,12 @@ solve_31() { kubectl -n $NS create secret generic db-cred --from-literal=PASSWOR
 # 32 strategy + rollback end state (no Deployment controller here, so no revision history)
 solve_32() { kubectl -n $NS patch deploy api -p '{"spec":{"strategy":{"type":"RollingUpdate","rollingUpdate":{"maxSurge":1,"maxUnavailable":0}}}}'; kubectl -n $NS set image deploy/api web=nginx:alpine; kubectl -n $NS set image deploy/api web=nginx:stable-alpine; }
 # 33 taint + tolerant pod
-solve_33() { kubectl taint nodes $NODE1 kubelab-$NS=reserved:NoSchedule; kubectl -n $NS apply -f - <<EOF
+solve_33() { kubectl taint nodes $NODE2 kubelab-$NS=reserved:NoSchedule; kubectl -n $NS apply -f - <<EOF
 apiVersion: v1
 kind: Pod
 metadata: {name: tolerant}
 spec:
-  nodeSelector: {kubernetes.io/hostname: $NODE1}
+  nodeSelector: {kubernetes.io/hostname: $NODE2}
   tolerations: [{key: kubelab-$NS, operator: Equal, value: reserved, effect: NoSchedule}]
   containers: [{name: c, image: "nginx:stable-alpine"}]
 EOF
