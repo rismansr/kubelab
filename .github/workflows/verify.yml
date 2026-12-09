@@ -103,8 +103,16 @@ jobs:
           CTX=$(kubectl config current-context)
           CP="kindssh kind-control-plane"; W="kindssh kind-worker"
           bash "$RUNNER_TEMP/out/setup-all.sh" "$CTX" "$CP" "$W"
+          set -o pipefail
           RUNTIME=1 NODE1=kind-worker HARNESS_CP="$CP" HARNESS_W="$W" KNOWN_UNPROVEN="${KNOWN_UNPROVEN:-}" \
             bash "$GITHUB_WORKSPACE/docs/verification/solve-and-check.sh" "$RUNNER_TEMP/out/check-all.sh" cka-test0001 "$CTX" | tee "$RUNNER_TEMP/kind-result.txt"
+      - name: Trace of the failing clauses (cluster state after the run)
+        if: always()
+        run: |
+          export PATH="$HOME/tools:$PATH"; cd "$RUNNER_TEMP/w"
+          CTX=$(kubectl config current-context)
+          CHECK_DEBUG=1 CHECK_LOG="$RUNNER_TEMP/trace.log" LAB_ROOT="$PWD" bash "$RUNNER_TEMP/out/check-all.sh" "$CTX" "kindssh kind-control-plane" "kindssh kind-worker" | grep '^task' | grep -v PASS || true
+          awk '/^### task (10|12|13|14|29|31|45|48) /{p=1} /^### task /{if(!($3 ~ /^(10|12|13|14|29|31|45|48)$/))p=0} p' "$RUNNER_TEMP/trace.log" | tail -250
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: kind-result, path: "${{ runner.temp }}/kind-result.txt" }

@@ -169,10 +169,14 @@ labels:
 EOF
 kubectl apply -k prod -n $NS; }
 # 28 etcd and 30 certificates need ssh to a control plane: not reproducible here
-solve_28() { true; }
+solve_28() { if [ -n "$RUNTIME" ]; then
+  $HCP "sudo mkdir -p /var/lib/cka-backup && sudo etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key snapshot save /var/lib/cka-backup/$NS.db"
+  $HCP "sudo etcdutl snapshot restore /var/lib/cka-backup/$NS.db --data-dir /var/lib/etcd-restore-$NS"
+  fi; }
 # 29 upgrade plan (reference output; a real run pipes `sudo kubeadm upgrade plan` over ssh)
 solve_29() { printf 'You can now apply the upgrade by executing:\n\tkubeadm upgrade apply v1.37.5\n' > upgrade-plan.txt; echo v1.37.5 > target-version.txt; }
-solve_30() { echo "Dec 09, 2027 10:00 UTC" > cert-expiry.txt; }
+solve_30() { if [ -n "$RUNTIME" ]; then $HCP 'sudo kubeadm certs check-expiration' | awk '/^apiserver /{print $2,$3,$4,$5,$6}' > cert-expiry.txt
+  else echo "Dec 09, 2027 10:00 UTC" > cert-expiry.txt; fi; }
 # 31 Secret volume
 solve_31() { kubectl -n $NS create secret generic db-cred --from-literal=PASSWORD=s3cret
   kubectl -n $NS patch deploy api --type=json -p '[{"op":"add","path":"/spec/template/spec/volumes","value":[{"name":"db","secret":{"secretName":"db-cred"}}]},{"op":"add","path":"/spec/template/spec/containers/0/volumeMounts","value":[{"name":"db","mountPath":"/etc/db","readOnly":true}]}]'; }
@@ -293,7 +297,10 @@ spec:
 EOF
 }
 # 47 node prerequisites: A is verifiable here, B needs ssh to the worker
-solve_47() { printf 'swap=off\nip_forward=1\nSystemdCgroup=true\n' > prereqs.txt; }
+solve_47() { if [ -n "$RUNTIME" ]; then
+  sw=off; [ -n "$($HW 'swapon --show')" ] && sw=on; fw=$($HW 'sysctl -n net.ipv4.ip_forward'); cg=false; $HW "grep -qE 'SystemdCgroup *= *true' /etc/containerd/config.toml" && cg=true
+  printf 'swap=%s\nip_forward=%s\nSystemdCgroup=%s\n' "$sw" "$fw" "$cg" > prereqs.txt
+  else printf 'swap=off\nip_forward=1\nSystemdCgroup=true\n' > prereqs.txt; fi; }
 # 48 endpoint inventory from the API
 solve_48() { kubectl -n kube-system get cm kubeadm-config -o jsonpath='{.data.ClusterConfiguration}' | sed -n 's/^ *controlPlaneEndpoint: *//p' > endpoint.txt
              kubectl -n kube-system get pods -l component=etcd --no-headers | wc -l | tr -d ' ' > etcd-count.txt; }
