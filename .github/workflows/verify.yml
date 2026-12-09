@@ -111,8 +111,18 @@ jobs:
         run: |
           export PATH="$HOME/tools:$PATH"; cd "$RUNNER_TEMP/w"
           CTX=$(kubectl config current-context)
-          CHECK_DEBUG=1 CHECK_LOG="$RUNNER_TEMP/trace.log" LAB_ROOT="$PWD" bash "$RUNNER_TEMP/out/check-all.sh" "$CTX" "kindssh kind-control-plane" "kindssh kind-worker" | grep '^task' | grep -v PASS || true
-          awk '/^### task (10|12|13|14|29|31|45|48) /{p=1} /^### task /{if(!($3 ~ /^(10|12|13|14|29|31|45|48)$/))p=0} p' "$RUNNER_TEMP/trace.log" | tail -250
+          CHECK_DEBUG=1 CHECK_LOG="$RUNNER_TEMP/trace.log" LAB_ROOT="$PWD" bash "$RUNNER_TEMP/out/check-all.sh" "$CTX" "kindssh kind-control-plane" "kindssh kind-worker" | grep '^task' > "$RUNNER_TEMP/final.txt" || true
+          grep FAIL "$RUNNER_TEMP/final.txt" || true
+          kubectl get nodes -o wide; kubectl get pods -A --no-headers | grep -v 'Running\|Completed' | head -40
+          for t in $(grep FAIL "$RUNNER_TEMP/final.txt" | awk '{print $2"."$4}' | sort -u); do
+            n=${t%.*}; o=${t#*.}; echo "=== task $n outcome $o"
+            awk -v n="$n" -v o="$o" '$1=="###"{p=($3==n && $5==o); next} p' "$RUNNER_TEMP/trace.log" | grep -v '^++' | cut -c1-500 | head -25
+            ns=$(printf 'cka-test0001-q%02d' "$n"); kubectl -n "$ns" get pods -o wide 2>&1 | head -15; kubectl -n "$ns" get events --sort-by=.lastTimestamp 2>&1 | tail -8
+          done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: kind-result, path: "${{ runner.temp }}/kind-result.txt" }
+        with:
+          name: kind-result
+          path: |
+            ${{ runner.temp }}/kind-result.txt
+            ${{ runner.temp }}/trace.log
