@@ -62,7 +62,7 @@ jobs:
         run: |
           mkdir -p "$HOME/tools" && cd "$HOME/tools"
           for b in kubectl kubeadm; do curl -fsSLo $b "https://dl.k8s.io/release/${K8S_VERSION}/bin/linux/amd64/$b" && chmod +x $b; done
-          curl -fsSLo kind https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-amd64 && chmod +x kind
+          curl -fsSLo kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 && chmod +x kind
           curl -fsSL https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz | tar xz --strip-components=1 linux-amd64/helm
           curl -fsSL "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz" | tar xz --strip-components=1 "etcd-${ETCD_VERSION}-linux-amd64/etcdctl" "etcd-${ETCD_VERSION}-linux-amd64/etcdutl"
           cat > kindssh <<'SSH'
