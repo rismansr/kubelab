@@ -9,8 +9,10 @@ Read `README.md` for the layout and the mock exam workflow.
 - The Cloudflare project is **connected to this GitHub repo** through Workers Builds
   (set up by the repo owner in the Cloudflare dashboard; it is not in this repo's files).
   Do not run `wrangler deploy` by hand and do not ask for Cloudflare credentials to deploy.
-- Workers Builds trigger as read from the API on 2026-12-10: branch `main` only, watch paths `*`, deploy command `npx wrangler deploy`.
-  So every push to `main` deploys production (docs-only commits included), and branch pushes build nothing (no preview).
+- Workers Builds trigger (API, 2026-12-10): branch `main` only, deploy command `npx wrangler deploy`,
+  build watch paths `dist/*` and `wrangler.jsonc` (narrowed from `*` on 2026-12-10 at the owner's request).
+  So a push to `main` deploys production only when it touches the site or its config; docs-, CI- and CLAUDE.md-only merges do not deploy.
+  Cloudflare still builds a push with 0 changed files or 20+ commits regardless of paths. Branch pushes build nothing (no preview).
   Keep the `previews` block in `wrangler.jsonc`: it is needed if the owner turns on non-production branch builds.
 - The deploy runs in parallel with the `verify` workflow; a failing workflow does **not** block it.
   The gate is merging to `main` only through a PR whose `verify` checks passed.
