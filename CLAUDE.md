@@ -16,6 +16,15 @@ Read `README.md` for the layout and the mock exam workflow.
 - Default branch is `main`. Sessions develop on the branch the session names (for example `claude/<name>`); do not open a PR unless asked.
 - Links from the app to repo files point at `https://github.com/rismansr/kubelab/blob/main/...`; they only work once the file is on `main`.
 
+## Branches
+
+- Name branches `<type>/<short-topic>` in lowercase kebab-case. Types: `feat`, `fix`, `docs`, `chore`.
+  The topic describes the change, for example `docs/lab-setup-panel` or `fix/exam-weights`.
+- Choose the name from the diff or the request. Never use a date or random suffix.
+- Never commit to `main`.
+- In a cloud session the platform may assign the branch (for example `claude/<name>`) before work starts; keep that branch
+  unless the user explicitly asks for a different name in their message.
+
 ## Verification (CI: `.github/workflows/verify.yml`, runs on every push)
 
 Run from the repo root before pushing changes to `dist/`:
