@@ -219,7 +219,7 @@ const examChecks = {
   "Scheduler down": [String.raw`[ -n "$CP" ] || exit 99; $CP "sudo grep -q -- '--kubeconfig=/etc/kubernetes/scheduler.conf\$' /etc/kubernetes/manifests/kube-scheduler.yaml"`,
     String.raw`rt bash -c '[ "$(kubectl -n kube-system get pod -l component=kube-scheduler -o jsonpath="{.items[0].status.containerStatuses[0].ready}")" = true ] && [ -n "$(kubectl -n $NS get pod probe -o jsonpath="{.spec.nodeName}")" ]'`],
   "Busiest Pod": [String.raw`[ "$(wc -l < busiest.txt)" -le 1 ] && grep -qE '^busy-' busiest.txt`,
-    String.raw`rt bash -c '[ "$(cat busiest.txt)" = "$(kubectl -n $NS top pod --no-headers --sort-by=cpu | head -1 | awk "{print \$1}")" ]'`],
+    String.raw`rt bash -c '[ -s busiest.txt ] && [ "$(cat busiest.txt)" = "$(kubectl -n $NS top pod --no-headers --sort-by=cpu | head -1 | awk "{print \$1}")" ]'`],
   "Drain a node": [String.raw`[ -s drained.txt ] && kubectl get node "$(cat drained.txt)" -o name >/dev/null && { kubectl get events -A --field-selector reason=NodeNotSchedulable,involvedObject.name="$(cat drained.txt)" -o name; kubectl -n "$NS" get events --field-selector reason=Killing -o name; } | grep -q event`,
     String.raw`[ -s drained.txt ] && [ -z "$(kubectl get node "$(cat drained.txt)" -o jsonpath='{.spec.unschedulable}')" ] && rt bash -c '[ "$(kubectl -n $NS get deploy drainme -o jsonpath="{.status.readyReplicas}")" = 2 ]'`],
   "Container logs of one container": [String.raw`[ -s b.log ] && grep -q 'from-b' b.log`,

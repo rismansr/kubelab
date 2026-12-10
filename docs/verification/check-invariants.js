@@ -2,8 +2,8 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const D = path.resolve(__dirname, '../../dist') + '/';
 const ctx = { crypto: require('crypto').webcrypto, console }; vm.createContext(ctx);
-vm.runInContext(['data.js', 'extra.js', 'topics-more.js', 'exam.js', 'exam-extra.js'].map(f => fs.readFileSync(D + f, 'utf8')).join('\n') +
-  ';globalThis.o={domains,examCases,examChecks,examMeta,allocation,examNeedsNode,targetVersion,manifests,yamlNames,yamlNotes}', ctx);
+vm.runInContext(['data.js', 'extra.js', 'topics-more.js', 'exam.js', 'exam-extra.js', 'concepts.js'].map(f => fs.readFileSync(D + f, 'utf8')).join('\n') +
+  ';globalThis.o={concepts,conceptParts,conceptObjects,conceptFlows,domains,examCases,examChecks,examMeta,allocation,examNeedsNode,targetVersion,manifests,yamlNames,yamlNotes}', ctx);
 const o = ctx.o; let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 const total = o.allocation.reduce((a, b) => a + b, 0);
@@ -22,4 +22,12 @@ ok(ov(noNode) <= 0.55, 'expected overlap between two exams without node access <
 ok(o.domains.flatMap(d => d[4]).every(t => t.length === 8 && t.every(x => typeof x === 'string')), 'every lesson has the 8 required string fields');
 ok(o.yamlNames.length === o.manifests.length && o.yamlNames.length === o.yamlNotes.length, 'manifests, names and notes line up');
 ok(/^1\.\d+\.\d+$/.test(o.targetVersion), 'validated Kubernetes version is pinned: ' + o.targetVersion);
+const titles = new Set(o.domains.flatMap(d => d[4].map(t => t[0]))), cIds = [...o.conceptParts, ...o.conceptObjects];
+const cFields = ['name', 'kind', 'what', 'life', 'yours', 'breaks', 'lessons'];
+ok(new Set(cIds).size === cIds.length && cIds.length === Object.keys(o.concepts).length && cIds.every(id => o.concepts[id]), 'every concept is listed once as a diagram part or an object');
+ok(cIds.every(id => cFields.every(f => o.concepts[id][f] && o.concepts[id][f].length)), 'every concept has what, analogies, where it breaks and lessons');
+const badLinks = cIds.flatMap(id => o.concepts[id].lessons.filter(t => !titles.has(t)).map(t => id + ': ' + t));
+ok(badLinks.length === 0, 'concept lesson links name existing lessons' + (badLinks.length ? ': ' + badLinks.join('; ') : ''));
+const badSteps = o.conceptFlows.flatMap(f => f.steps.flatMap(s => s[0].filter(id => id !== 'users' && !o.conceptParts.includes(id))));
+ok(badSteps.length === 0 && o.conceptFlows.every(f => f.steps.every(s => s.length === 3 && s[1] && s[2])), 'every flow step lights diagram parts and has a "stuck here" hint' + (badSteps.length ? ': ' + badSteps : ''));
 process.exit(bad ? 1 : 0);
