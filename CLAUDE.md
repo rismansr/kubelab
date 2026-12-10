@@ -9,12 +9,14 @@ Read `README.md` for the layout and the mock exam workflow.
 - The Cloudflare project is **connected to this GitHub repo and deploys automatically on every push**
   (set up by the repo owner in the Cloudflare dashboard; it is not in this repo's files).
   Do not run `wrangler deploy` by hand and do not ask for Cloudflare credentials to deploy.
-- As of 2026-12-10 the Cloudflare connector shows one build trigger, `branch_includes: ["main"]`, deploy command
-  `npx wrangler deploy`, and only `main` production builds on record (re-checked after a branch push: no new build appeared).
-  An earlier note here recorded `npx wrangler preview` runs on other branches; the two disagree, so check the dashboard
-  (Workers & Pages, kubelab, Settings, Builds) before relying on either. Until then verify a branch locally (see Verification)
-  and expect production to change only when the change reaches `main`. Keep the `previews` block in `wrangler.jsonc`.
-  Still not confirmed: whether a failing `verify` workflow blocks a production deploy.
+- Confirmed (2026-12-10, build `a8c04d77` for commit `84ef234`): pushes to `main` run the production build (`npx wrangler deploy`);
+  every other branch runs `npx wrangler preview`, which needs the `previews` block in `wrangler.jsonc` (keep it), and publishes
+  `https://<branch-with-dashes>-kubelab.rismansr.workers.dev` (for `claude/relaxed-darwin-cdbvo4`: `claude-relaxed-darwin-cdbvo4-kubelab…`).
+  A branch push therefore produces a preview, not a production deploy.
+  Where to see preview builds: the `Workers Builds: kubelab` check run on the commit (`gh api repos/rismansr/kubelab/commits/<sha>/check-runs`,
+  its `details_url` holds the build id), then `GET /accounts/{id}/builds/builds/{build_uuid}/logs` through the connector.
+  The list endpoint `GET .../builds/workers/{tag}/builds` and the trigger list show production (`main`) only, so do not read
+  "no branch builds" from them. Still not confirmed: whether a failing `verify` workflow blocks a production deploy.
 - The Cloudflare connector (`mcp__cloudflare__*`, OAuth) is available in sessions where the owner has connected it.
   Use it read-only to check build status and logs: list builds with `GET /accounts/{id}/builds/workers/{worker_tag}/builds`
   (worker `kubelab`, tag from `GET /accounts/{id}/workers/scripts`) and read logs with `GET /accounts/{id}/builds/builds/{build_uuid}/logs`.
