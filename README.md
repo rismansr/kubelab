@@ -38,6 +38,8 @@ npx wrangler deploy
 
 Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
 
+The Cloudflare project is also connected to this GitHub repo and deploys on every push, so a manual deploy is normally not needed. See `CLAUDE.md` for what is and is not confirmed about that setup.
+
 ### Moving progress from another host
 
 `localStorage` is per origin. In the browser console of the old site run

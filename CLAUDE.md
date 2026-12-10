@@ -1,0 +1,48 @@
+# KubeLab: notes for Claude sessions
+
+Static, build-free CKA study app. No bundler, no package.json, no tests to install: edit files in `dist/` and they ship as written.
+Read `README.md` for the layout and the mock exam workflow.
+
+## Deployment (read before every push)
+
+- Hosted on **Cloudflare Workers (static assets)**, project `kubelab`, serving only `./dist` (`wrangler.jsonc`).
+- The Cloudflare project is **connected to this GitHub repo and deploys automatically on every push**
+  (set up by the repo owner in the Cloudflare dashboard; it is not in this repo's files).
+  Do not run `wrangler deploy` by hand and do not ask for Cloudflare credentials to deploy.
+- Not confirmed in the repo, check with the owner before relying on it: which branches deploy to production versus preview,
+  and whether a failing `verify` workflow blocks a deploy. Assume a push to any branch can produce a deploy.
+- Only `dist/` is served. Anything under `docs/` or the repo root (this file, `README.md`) is never on the site.
+  A change in `dist/` is a production-visible change once it reaches the production branch.
+- Default branch is `main`. Sessions develop on the branch the session names (for example `claude/<name>`); do not open a PR unless asked.
+- Links from the app to repo files point at `https://github.com/rismansr/kubelab/blob/main/...`; they only work once the file is on `main`.
+
+## Verification (CI: `.github/workflows/verify.yml`, runs on every push)
+
+Run from the repo root before pushing changes to `dist/`:
+
+```bash
+node docs/verification/check-invariants.js     # weights, a machine check per task, pool sizes, lesson shape, pinned version
+python3 -m http.server 8099 --directory dist & (cd docs/verification && node ui-smoke.js)   # needs Playwright
+```
+
+The heavier jobs (strict schema validation, API-server harness, kind cluster) need pinned binaries; see `docs/verification/README.md`.
+The Kubernetes version the content is validated against is pinned (`K8S_VERSION` in the workflow, `data.js`); change them together.
+
+## Conventions that are easy to break
+
+- Lesson ids never change; new lessons go in `dist/topics-more.js`. Saved lesson edits in `localStorage` override updated text (`dist/local-edits.js` migrates old ones).
+- The mock exam is generated: tasks in `dist/exam.js` and `dist/exam-extra.js` need a setup, check and cleanup clause each; `check-invariants.js` enforces domain weights (5/3/4/2/6 of 20 tasks).
+- Progress is stored client-side under `localStorage['kube.study.v1']`; keep that key and its shape backwards compatible.
+- The CSP in `dist/_headers` allows only same-origin scripts, styles, images and fetches (inline allowed). External links must be plain `<a>` navigations.
+
+## Practice lab (VMs)
+
+`docs/lab-setup.md` and `docs/lab/` build the 3-VM kubeadm lab (Multipass or hand-made VMs, Ansible or shell scripts, exam add-ons).
+They were linted and rendered offline but **never run on real VMs**. The Gateway `Programmed` status with Traefik on NodePort is the least proven part.
+The app's Practice page has a "Build the practice lab" panel (`dist/extra.js`, `examGuide`) that summarises it and links to the guide.
+Keep the sizes in the guide, `docs/lab/multipass-up.sh` and that panel in sync.
+Versions for the lab add-ons are in `docs/lab/versions.env`.
+
+## Owner context
+
+The owner works in SoftwareOps (Azure DevOps, Azure, .NET 8, Ansible, Linux and Windows hosts, Docker, Grafana stack), so Ansible and Azure examples fit.

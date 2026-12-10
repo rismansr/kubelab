@@ -6,3 +6,4 @@ node_modules/
 # lab files generated locally
 docs/lab/ansible/inventory.ini
 docs/lab/kubeconfig-lab
+.ansible/
