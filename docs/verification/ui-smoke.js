@@ -23,6 +23,14 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   ok((await p.textContent('#cflow li.on .lit')).includes('kube-controller-manager'), 'active step names the parts it lights up');
   await p.click('.cdiagram .cn[data-c="etcd"]'); ok(await p.evaluate(() => !document.querySelector('.cdiagram .hl') && !$('#cdetail').hidden), 'picking a part clears the flow highlight'); await p.click('#cdetail .lessonlinks button >> nth=0'); await p.waitForSelector('dialog[open] .tools'); ok((await p.textContent('#inside h2')).length > 0, 'lesson link opens the lesson'); await p.evaluate(() => dlg.close());
   ok(await p.evaluate(() => document.querySelectorAll('.atable tbody tr').length === conceptParts.length + conceptObjects.length), 'analogy table lists every part and object');
+  // sidebar rail: collapses, widens the diagram, keeps the logo inside, survives a reload, toggles with [
+  const w0 = await p.evaluate(() => $('.cdiagram').getBoundingClientRect().width);
+  await p.click('#railbtn');
+  ok(await p.evaluate(() => $('aside').getBoundingClientRect().width === 64 && localStorage.getItem('kube.ui.rail') === '1' && $('#railbtn').getAttribute('aria-label') === 'Expand sidebar'), 'sidebar collapses to a 64px rail and remembers it');
+  ok(await p.evaluate(w0 => $('.cdiagram').getBoundingClientRect().width > w0 + 50, w0), 'collapsing the sidebar widens the diagram');
+  ok(await p.evaluate(() => { const b = $('.brand'), a = $('aside').getBoundingClientRect(), l = $('.logo').getBoundingClientRect(); return b.scrollWidth <= b.clientWidth && l.left >= a.left && l.right <= a.right && $('#nav button').title === 'Overview'; }), 'collapsed logo fits the rail and icons have titles');
+  await p.reload(); await p.waitForSelector('h1'); ok(await p.evaluate(() => document.body.classList.contains('rail')), 'rail state survives a reload');
+  await p.keyboard.press('['); ok(await p.evaluate(() => !document.body.classList.contains('rail') && localStorage.getItem('kube.ui.rail') === '0' && !$('#nav button').title), '[ expands the sidebar again');
   // --- exam without node access
   await p.goto(BASE + '/#full-exam'); await p.waitForSelector('#hasnodes');
   await p.click('text=Prepare exam package'); await p.waitForSelector('text=Prepare your exam');
