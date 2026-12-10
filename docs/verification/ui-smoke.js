@@ -10,6 +10,16 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   ok(await p.evaluate(() => topics.length) === 49, 'topic count 49 (got ' + await p.evaluate(() => topics.length) + ')');
   // legacy progress survives: ids are unchanged for the first lessons
   ok(await p.evaluate(() => topics[0].v[0] === 'RBAC' && topics[9].v[0] === 'ClusterRoles & cluster-wide RBAC'), 'old ids stable, new topics appended');
+  // --- How it works page
+  await p.goto(BASE + '/#how-it-works'); await p.waitForSelector('.cdiagram');
+  ok((await p.textContent('#crumb')) === 'How it works', 'concepts page opens from its hash');
+  const parts = await p.evaluate(() => conceptParts.every(id => document.querySelector('.cdiagram .cn[data-c="' + id + '"]')));
+  ok(parts, 'every diagram part is drawn and clickable');
+  await p.click('.cdiagram .cn[data-c="scheduler"]'); ok((await p.textContent('#cdetail h2')) === 'kube-scheduler', 'clicking a part shows its card');
+  await p.focus('.cdiagram .cn[data-c="etcd"]'); await p.keyboard.press('Enter'); ok((await p.textContent('#cdetail h2')) === 'etcd', 'parts work from the keyboard');
+  await p.click('#ctab-flow'); await p.click('#cflow button.primary'); ok(await p.evaluate(() => [...document.querySelectorAll('.cdiagram .hl')].map(g => g.dataset.c).sort().join()) === 'apiserver,kubectl', 'flow step 1 lights kubectl and the API server');
+  await p.click('.cdiagram .cn[data-c="etcd"]'); ok(await p.evaluate(() => !document.querySelector('.cdiagram .hl') && !$('#cdetail').hidden), 'picking a part clears the flow highlight'); await p.click('#cdetail .lessonlinks button >> nth=0'); await p.waitForSelector('dialog[open] .tools'); ok((await p.textContent('#inside h2')).length > 0, 'lesson link opens the lesson'); await p.evaluate(() => dlg.close());
+  ok(await p.evaluate(() => document.querySelectorAll('.atable tbody tr').length === conceptParts.length + conceptObjects.length), 'analogy table lists every part and object');
   // --- exam without node access
   await p.goto(BASE + '/#full-exam'); await p.waitForSelector('#hasnodes');
   await p.click('text=Prepare exam package'); await p.waitForSelector('text=Prepare your exam');
