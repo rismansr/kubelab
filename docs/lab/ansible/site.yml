@@ -1,0 +1,84 @@
+---
+# Builds a kubeadm cluster on the VMs in inventory.ini (Multipass-made or hand-made).
+# It runs the same scripts as the manual path (../node-prep.sh, ../control-plane-init.sh),
+# so both paths stay identical. Safe to re-run.
+#   ansible-playbook site.yml
+#   ansible-playbook site.yml -e k8s_minor=v1.36     # previous minor, to practise the upgrade task
+- name: Prepare every node (swap, modules, containerd, kubeadm packages)
+  hosts: all
+  vars:
+    k8s_minor: v1.37
+    lab_dir: /opt/kubelab
+  tasks:
+    - name: Set hostname to the inventory name
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    - name: Make nodes resolvable by name
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '\s{{ item }}$'
+        line: "{{ hostvars[item].ansible_host }} {{ item }}"
+      loop: "{{ groups['all'] }}"
+
+    - name: Create script directory
+      ansible.builtin.file:
+        path: "{{ lab_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy node scripts
+      ansible.builtin.copy:
+        src: "../{{ item }}"
+        dest: "{{ lab_dir }}/{{ item }}"
+        mode: "0755"
+      loop: [versions.env, node-prep.sh, control-plane-init.sh]
+
+    - name: Run node-prep.sh
+      ansible.builtin.command: bash {{ lab_dir }}/node-prep.sh
+      environment:
+        K8S_MINOR: "{{ k8s_minor }}"
+      changed_when: false
+
+- name: Initialise the control plane
+  hosts: control_plane
+  tasks:
+    - name: Run control-plane-init.sh
+      ansible.builtin.command: bash /opt/kubelab/control-plane-init.sh
+      environment:
+        ADVERTISE_ADDRESS: "{{ ansible_host }}"
+      changed_when: false
+
+    - name: Create a join command
+      ansible.builtin.command: kubeadm token create --print-join-command
+      register: join_cmd
+      changed_when: false
+
+    - name: Download the kubeconfig
+      ansible.builtin.fetch:
+        src: /etc/kubernetes/admin.conf
+        dest: "{{ playbook_dir }}/../kubeconfig-lab"
+        flat: true
+
+- name: Join the workers
+  hosts: workers
+  tasks:
+    - name: Run kubeadm join
+      ansible.builtin.command:
+        cmd: "{{ hostvars[groups['control_plane'][0]].join_cmd.stdout }}"
+        creates: /etc/kubernetes/kubelet.conf
+
+- name: Show the result
+  hosts: control_plane
+  tasks:
+    - name: Wait until all nodes are registered
+      ansible.builtin.command: kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
+      register: nodes
+      until: nodes.stdout_lines | length == groups['all'] | length + 1
+      retries: 12
+      delay: 10
+      changed_when: false
+
+    - name: Nodes (NotReady until addons.sh installs the CNI)
+      ansible.builtin.debug:
+        var: nodes.stdout_lines

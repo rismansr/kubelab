@@ -21,6 +21,7 @@ use **Export / Import progress** on the Overview page to back it up or move it b
 | `dist/_headers` | Security headers served by Cloudflare |
 | `wrangler.jsonc` | Cloudflare Workers static-assets config |
 | `docs/` | CKA review, coverage matrix, and the verification harness (`docs/verification/README.md`) |
+| `docs/lab-setup.md`, `docs/lab/` | How to build the 3-VM practice lab: sizes, Multipass or manual VMs, Ansible or shell scripts, add-ons |
 | `.github/workflows/verify.yml` | CI: invariants, schema validation, shellcheck, UI smoke test, API-server harness |
 
 ## Run locally
@@ -42,6 +43,10 @@ Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
 `localStorage` is per origin. In the browser console of the old site run
 `copy(localStorage['kube.study.v1'])`, save the clipboard as `progress.json`, then use
 **Import progress** on the new site.
+
+## Practice lab
+
+The app needs a kubeadm cluster you can `ssh` into. [`docs/lab-setup.md`](docs/lab-setup.md) lists the VM sizes (3 VMs, 2 vCPU each, 4 GB control plane and 2 GB workers) and builds the cluster either with Multipass or on VMs you provision yourself, then installs the add-ons the exam requires.
 
 ## Mock exam workflow
 

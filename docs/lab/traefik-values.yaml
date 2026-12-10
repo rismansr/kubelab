@@ -1,0 +1,33 @@
+# One controller for both exam requirements: IngressClass "lab" and GatewayClass "lab"
+# (the GatewayClass is created by addons.sh). Gateway listeners must use the same port as a
+# Traefik entry point, so the web entry point listens on 80 (needs NET_BIND_SERVICE).
+ingressClass:
+  enabled: true
+  name: lab
+providers:
+  kubernetesIngress:
+    ingressClass: lab
+  kubernetesGateway:
+    enabled: true
+gateway:
+  enabled: false        # the exam creates its own Gateway "edge"
+gatewayClass:
+  enabled: false        # addons.sh creates GatewayClass "lab"
+ports:
+  web:
+    port: 80
+    containerPort: 80
+    nodePort: 30080
+  websecure:
+    port: 443
+    containerPort: 443
+    nodePort: 30443
+securityContext:
+  capabilities:
+    drop: [ALL]
+    add: [NET_BIND_SERVICE]
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+service:
+  spec:
+    type: NodePort

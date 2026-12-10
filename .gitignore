@@ -2,3 +2,7 @@ node_modules/
 .wrangler/
 .dev.vars
 .env
+
+# lab files generated locally
+docs/lab/ansible/inventory.ini
+docs/lab/kubeconfig-lab
