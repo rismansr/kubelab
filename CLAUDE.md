@@ -9,9 +9,11 @@ Read `README.md` for the layout and the mock exam workflow.
 - The Cloudflare project is **connected to this GitHub repo and deploys automatically on every push**
   (set up by the repo owner in the Cloudflare dashboard; it is not in this repo's files).
   Do not run `wrangler deploy` by hand and do not ask for Cloudflare credentials to deploy.
-- Confirmed from Workers Builds logs (2026-12-10): pushes to `main` run the production build (`npx wrangler deploy`);
-  every other branch runs `npx wrangler preview`, which needs the `previews` block in `wrangler.jsonc` (keep it).
-  A branch push therefore produces a preview, not a production deploy. Still not confirmed: whether a failing `verify` workflow blocks a production deploy.
+- Confirmed through the Cloudflare connector (2026-12-10): the worker has one build trigger, `branch_includes: ["main"]`,
+  deploy command `npx wrangler deploy`, and every build on record is a `main` production build. Pushes to other branches
+  start no build and produce no preview, so verify a branch locally (see Verification) and expect production to change only
+  when the change reaches `main`. Keep the `previews` block in `wrangler.jsonc`: it is needed if a branch-preview trigger is added later
+  (Workers & Pages, kubelab, Settings, Builds). Still not confirmed: whether a failing `verify` workflow blocks a production deploy.
 - The Cloudflare connector (`mcp__cloudflare__*`, OAuth) is available in sessions where the owner has connected it.
   Use it read-only to check build status and logs: list builds with `GET /accounts/{id}/builds/workers/{worker_tag}/builds`
   (worker `kubelab`, tag from `GET /accounts/{id}/workers/scripts`) and read logs with `GET /accounts/{id}/builds/builds/{build_uuid}/logs`.
