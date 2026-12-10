@@ -7,7 +7,7 @@ Content and checks are validated against Kubernetes v1.37.4 (see `docs/`).
 
 Everything runs in the browser. Progress is stored in `localStorage` (`kube.study.v1`);
 use **Export / Import progress** on the Overview page to back it up or move it between browsers.
-The collapsed or expanded state of the sidebar (« at the bottom of the sidebar, or the `[` key) is a separate
+The theme (`kube.ui.theme`) and the collapsed or expanded state of the sidebar (« at the bottom of the sidebar, or the `[` key) is a separate
 UI preference in `kube.ui.rail`; it is not part of the exported progress.
 
 ## Layout

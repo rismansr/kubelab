@@ -64,7 +64,8 @@ The Kubernetes version the content is validated against is pinned (`K8S_VERSION`
 - Lesson ids never change; new lessons go in `dist/topics-more.js`. Saved lesson edits in `localStorage` override updated text (`dist/local-edits.js` migrates old ones).
 - The mock exam is generated: tasks in `dist/exam.js` and `dist/exam-extra.js` need a setup, check and cleanup clause each; `check-invariants.js` enforces domain weights (5/3/4/2/6 of 20 tasks).
 - Progress is stored client-side under `localStorage['kube.study.v1']`; keep that key and its shape backwards compatible.
-  UI preferences live in their own keys (`kube.ui.rail`: sidebar collapsed to an icon rail on screens wider than 750px), not in `kube.study.v1`.
+  UI preferences live in their own keys (`kube.ui.rail`: sidebar collapsed to an icon rail on screens wider than 750px; `kube.ui.theme`: `light` or `dark`, defaulting to the OS setting), not in `kube.study.v1`.
+  The light theme is a CSS filter inversion (`html.light` in `style.css`), so new colours need no light variant.
 - The "How it works" page (`dist/concepts.js`) links to lessons by their default title; `check-invariants.js` fails if a title is renamed or a flow step names a part that is not on the diagram.
 - The CSP in `dist/_headers` allows only same-origin scripts, styles, images and fetches (inline allowed). External links must be plain `<a>` navigations.
 
