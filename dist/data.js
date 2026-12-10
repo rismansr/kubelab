@@ -219,3 +219,4 @@ spec:
     command: ["sleep", "3600"]`];
 // Kubernetes release the lessons, manifests and mock-exam checks were validated against (see docs/verification).
 const targetVersion = '1.37.4';
+const passMark = 66; // CKA passing score, in points out of 100
