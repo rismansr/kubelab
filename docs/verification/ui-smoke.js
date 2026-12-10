@@ -6,7 +6,28 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   const errs = []; p.on('console', m => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', e => errs.push('pageerror: ' + e.message));
   const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) process.exitCode = 1; };
   await p.goto(BASE + '/#overview'); await p.waitForSelector('h1');
-  ok((await p.textContent('.hero')).includes('Kubernetes v1.37.4'), 'overview shows validated version');
+  ok((await p.textContent('.nb')).includes('Kubernetes v1.37.4'), 'overview shows validated version');
+  // overview adapts to progress: first visit, mid-study, exam week (weakest domain's lesson in view on a phone)
+  ok(/Start with/.test(await p.textContent('.nb h1')) && await p.locator('#nextbtn').count() === 1, 'overview first visit names where to start');
+  await p.evaluate(() => { state.levels = { '0-0': 1 }; render(); }); ok(/Continue:/.test(await p.textContent('#nextbtn')), 'overview mid-study offers the in-progress lesson');
+  await p.setViewportSize({ width: 375, height: 812 });
+  await p.evaluate(() => { const pts = [25, 15, 20, 10, 30], tot = [5, 3, 4, 2, 6], pass = [4, 2, 3, 2, 2]; state.history = [{ date: '2026-12-08T10:00:00Z', duration: 120, count: 11, total: 20, score: 58, breakdown: pts.map((m, i) => ({ passed: pass[i], total: tot[i], points: m * pass[i] / tot[i] })) }]; render(); });
+  ok(/Troubleshooting/.test(await p.textContent('.nb p')) && await p.evaluate(() => { const r = $('#nextbtn').getBoundingClientRect(); return r.bottom <= innerHeight && topics.find(t => t.id === $('#nextbtn').getAttribute('onclick').match(/'(.+)'/)[1]).g === 4; }), 'overview exam week: weakest domain lesson button visible without scrolling at 375px');
+  // overview edge cases from review: older history without points, practice newer than a mock, cleared target, all mastered, backup panel, row labels
+  const W = [25, 15, 20, 10, 30], mk = (pass, tot, pts = true) => W.map((m, i) => ({ passed: pass[i], total: tot[i], ...(pts ? { points: tot[i] ? m * pass[i] / tot[i] : null } : {}) })), T = [5, 3, 4, 2, 6];
+  const hist = h => p.evaluate(h => { state.history = h; render(); }, h), nbText = sel => p.textContent('.nb ' + sel);
+  await hist([{ date: '2026-12-08T10:00:00Z', score: 70, count: 13, total: 20, breakdown: mk([5, 3, 1, 2, 6], T, false) }]);
+  ok(/Services/.test(await nbText('p')) && /15 of 20/.test(await nbText('p')) && !/Troubleshooting/.test(await nbText('p')), 'overview: history without points still finds the real biggest gap');
+  await hist([{ date: '2026-12-09T10:00:00Z', score: 40, count: 2, total: 3, breakdown: mk([1, 1, 0, 0, 1], [2, 1, 0, 0, 1]) }, { date: '2026-12-08T10:00:00Z', score: 58, count: 11, total: 20, results: [], breakdown: mk([4, 2, 3, 2, 2], T) }]);
+  ok(/58\/100/.test(await nbText('h1')) && /LAST MOCK/.test(await nbText('.ey')) && !/0\/0/.test(await p.textContent('.nb')), 'overview: a newer short practice attempt does not replace the last mock, and untested domains are never the gap');
+  await hist([{ date: '2026-12-08T10:00:00Z', score: 96, count: 19, total: 20, results: [], breakdown: mk([5, 3, 4, 2, 6], T) }]);
+  ok(/target reached/.test(await nbText('h1')) && !/Biggest gap/.test(await nbText('p')) && await p.locator('#nextbtn').count() === 0, 'overview: a cleared target shows no gap and no study button');
+  await p.evaluate(() => { state.history = []; state.levels = Object.fromEntries(topics.map(t => [t.id, 2])); render(); });
+  ok(/mastered/.test(await nbText('h1')) && /mock exam/i.test(await p.textContent('#nextbtn')), 'overview: all lessons mastered points to a mock exam, not a mastered lesson');
+  ok(await p.evaluate(() => document.querySelectorAll('.ready .r .sr').length >= 10), 'overview: domain rows carry screen-reader labels');
+  await p.evaluate(() => { state.levels = {}; render(); }); await p.click('.backup summary'); await p.click('.presets button >> nth=2');
+  ok(await p.evaluate(() => document.querySelector('.backup').open), 'overview: backup panel stays open after a re-render');
+  await p.evaluate(() => { state.levels = {}; state.history = []; save(); render(); }); await p.setViewportSize({ width: 1280, height: 720 });
   ok(await p.evaluate(() => topics.length) === 49, 'topic count 49 (got ' + await p.evaluate(() => topics.length) + ')');
   // legacy progress survives: ids are unchanged for the first lessons
   ok(await p.evaluate(() => topics[0].v[0] === 'RBAC' && topics[9].v[0] === 'ClusterRoles & cluster-wide RBAC'), 'old ids stable, new topics appended');
