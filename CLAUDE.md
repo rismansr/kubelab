@@ -9,8 +9,13 @@ Read `README.md` for the layout and the mock exam workflow.
 - The Cloudflare project is **connected to this GitHub repo and deploys automatically on every push**
   (set up by the repo owner in the Cloudflare dashboard; it is not in this repo's files).
   Do not run `wrangler deploy` by hand and do not ask for Cloudflare credentials to deploy.
-- Not confirmed in the repo, check with the owner before relying on it: which branches deploy to production versus preview,
-  and whether a failing `verify` workflow blocks a deploy. Assume a push to any branch can produce a deploy.
+- Confirmed from Workers Builds logs (2026-12-10): pushes to `main` run the production build (`npx wrangler deploy`);
+  every other branch runs `npx wrangler preview`, which needs the `previews` block in `wrangler.jsonc` (keep it).
+  A branch push therefore produces a preview, not a production deploy. Still not confirmed: whether a failing `verify` workflow blocks a production deploy.
+- The Cloudflare connector (`mcp__cloudflare__*`, OAuth) is available in sessions where the owner has connected it.
+  Use it read-only to check build status and logs: list builds with `GET /accounts/{id}/builds/workers/{worker_tag}/builds`
+  (worker `kubelab`, tag from `GET /accounts/{id}/workers/scripts`) and read logs with `GET /accounts/{id}/builds/builds/{build_uuid}/logs`.
+  Do not change Cloudflare resources or build settings without the owner asking.
 - Only `dist/` is served. Anything under `docs/` or the repo root (this file, `README.md`) is never on the site.
   A change in `dist/` is a production-visible change once it reaches the production branch.
 - Default branch is `main`. Sessions develop on the branch the session names (for example `claude/<name>`); do not open a PR unless asked.
