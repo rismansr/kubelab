@@ -349,6 +349,128 @@ kubectl rollout status deploy/demo -n lab</pre>
 <h3>Exam strategy</h3>
 <p>Select the context and namespace specified in the task. Complete tasks you can verify quickly, mark any that stall, and return to them with the remaining time. Use <code>apply</code> for manifests, <code>edit</code> for interactive changes, and <code>patch</code> for targeted field updates. Verify the result from a client's perspective as well as checking resource status. For a Service, send an HTTP request through it.</p>
 <p><a href="https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/" target="_blank" rel="noopener">CKA domains and exam details</a> · <a href="https://kubernetes.io/docs/" target="_blank" rel="noopener">Kubernetes documentation</a> · <a href="https://gateway-api.sigs.k8s.io/" target="_blank" rel="noopener">Gateway API documentation</a></p>
+</section>
+<section class="panel" id="exam-tips">
+<h2>Exam tips and tricks</h2>
+<p>The CKA is a performance exam: about two hours in a live terminal, several clusters, and a score of 66% to pass. Speed comes from habits you rehearse, so use these in every practice task and in the mock exam. Check the current Linux Foundation Candidate Handbook for the exact rules, allowed websites and tools of your exam version.</p>
+<h3>1. First two minutes: set up the shell</h3>
+<p>The exam terminal normally has <code>kubectl</code> completion and the <code>k</code> alias ready. Check with <code>k get ns</code> and add what is missing. Put the shortcuts in <code>~/.bashrc</code> so they survive a new shell, and repeat on a node only if you need them there.</p>
+<pre>alias k=kubectl
+source &lt;(kubectl completion bash)
+complete -o default -F __start_kubectl k
+export do="--dry-run=client -o yaml"
+export now="--force --grace-period=0"
+# usage: k run web --image=nginx $do > web.yaml     k delete pod web $now</pre>
+<p>Make vim indent YAML correctly: <code>~/.vimrc</code> with <code>set expandtab tabstop=2 shiftwidth=2</code>. Before pasting from the docs, type <code>:set paste</code> so auto-indent does not shift every line.</p>
+<h3>2. The routine for every task</h3>
+<ol>
+<li><strong>Copy the context command from the task and run it first.</strong> Each task names its cluster. Acting in the wrong cluster scores zero even if the work is perfect. Confirm with <code>k config current-context</code>.</li>
+<li>Read the whole task once, noting the namespace, the exact names, file paths to write, and every "must" condition. Copy names rather than retyping them.</li>
+<li>Look before you change: <code>k get all -n NS</code>, <code>k get deploy,svc,pod -n NS --show-labels</code>. Many tasks start from an existing object.</li>
+<li>Do the work, always with <code>-n NS</code> (a stray default-namespace object earns nothing).</li>
+<li>Verify the requirement the task states, then move on. Do not polish.</li>
+</ol>
+<p>Scoring gives credit per requirement, so a half-finished task still earns something. Finish the parts that are certain and move on.</p>
+<h3>3. Time management</h3>
+<ul>
+<li>Roughly 6 minutes per task on average. The weight of each task is shown in its text: do the heavy, quick ones first and the long, low-weight ones last.</li>
+<li>If a task has you stuck for about 8 minutes, flag it (keep a list in the exam notepad if the interface offers one), and come back with the time you saved.</li>
+<li>First pass in about 80 minutes. Spend the remaining time on the flagged tasks, then re-verify the cheap ones.</li>
+<li>Do not read documentation for something you can do from memory. Do read it for anything with long YAML (NetworkPolicy, PV, Ingress, Gateway, RBAC edge cases).</li>
+</ul>
+<h3>4. Generate, never type, manifests</h3>
+<pre>k run web --image=nginx:stable --port=80 -l app=web $do > pod.yaml
+k run tmp --image=busybox:1.36 --command $do -- sleep 3600 > pod.yaml
+k create deploy web --image=nginx:stable --replicas=3 $do > deploy.yaml
+k expose deploy web --port=80 --target-port=8080 --type=NodePort
+k create job once --image=busybox:1.36 -- date
+k create cronjob tick --image=busybox:1.36 --schedule="*/5 * * * *" -- date
+k create cm app --from-literal=MODE=prod --from-file=app.conf
+k create secret generic db --from-literal=password=S3cret
+k create sa builder -n lab
+k create role r --verb=get,list --resource=pods -n lab
+k create rolebinding rb --role=r --serviceaccount=lab:builder -n lab
+k create clusterrole cr --verb=get,list --resource=nodes
+k create clusterrolebinding crb --clusterrole=cr --user=jane
+k create quota q --hard=cpu=2,memory=2Gi,pods=10 -n lab
+k create pdb web --selector=app=web --min-available=2 -n lab
+k create ingress web --class=lab --rule="web.example.com/=web:80" -n lab $do</pre>
+<ul>
+<li><code>k create ... -h</code> ends with worked examples. It is faster and more accurate than recalling flags.</li>
+<li>Arguments after <code>--</code> are the command. Without <code>--command</code>, <code>k run</code> treats them as args to the image's entrypoint.</li>
+<li><code>k explain pod.spec.containers.securityContext</code> (add <code>--recursive</code> to see the tree) answers field-name questions offline and instantly. Use it before searching the docs.</li>
+<li>For quick edits to live objects use <code>k set image</code>, <code>k set resources</code>, <code>k set env</code>, <code>k scale</code>, <code>k label</code>, <code>k annotate</code>, <code>k patch</code>.</li>
+<li>Many Pod fields are immutable. If <code>k edit</code> is rejected, it saves a copy to <code>/tmp</code>: use <code>k replace --force -f /tmp/THATFILE</code>, or export the YAML, delete, edit and apply.</li>
+</ul>
+<h3>5. The documentation is your cheat sheet</h3>
+<ul>
+<li>Only the sites allowed in the handbook (kubernetes.io/docs and blog, and the other listed projects such as Helm and Gateway API) can be opened. Practise with just those.</li>
+<li>Search the exact object (for example "networkpolicy") and copy the YAML from the Concepts or Tasks page, then trim it. The <em>kubectl Quick Reference</em> page has most of the commands in this list.</li>
+<li>Terminal copy and paste usually use <code>Ctrl+Shift+C</code> and <code>Ctrl+Shift+V</code> (see the handbook for your platform). Practise them, because plain <code>Ctrl+C</code> in a terminal interrupts the running command.</li>
+</ul>
+<h3>6. Find and filter fast</h3>
+<pre>k get pods -A -o wide --show-labels
+k get pods -l app=web --field-selector spec.nodeName=w1 -A
+k get pods -A --sort-by=.metadata.creationTimestamp
+k get events -A --sort-by=.lastTimestamp
+k top pods -A --sort-by=cpu
+k get nodes -o jsonpath='{.items[*].status.nodeInfo.kubeletVersion}'
+k get pods -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName,IP:.status.podIP
+k get pod web -o jsonpath='{.spec.containers[*].image}'
+k api-resources --namespaced=false
+k get pods -o name > /opt/pods.txt</pre>
+<ul>
+<li>When a task says "write the names to /path/file", use redirection (<code>&gt;</code>), then <code>cat</code> the file. Check which host the path is on: a file written on a node is not on the machine you started from.</li>
+<li>Combine <code>jq</code> with <code>-o json</code> when JSONPath gets awkward, if <code>jq</code> is installed.</li>
+</ul>
+<h3>7. Node and control-plane tasks</h3>
+<ul>
+<li><code>ssh NODE</code>, then <code>sudo -i</code>. When finished, <code>exit</code> twice and check the prompt hostname. Running <code>kubectl</code> on a worker node usually fails, and a failed <code>exit</code> leaves you typing in the wrong place.</li>
+<li><strong>Static Pods</strong> (<code>kube-apiserver</code>, <code>etcd</code>, scheduler, controller-manager) live in <code>/etc/kubernetes/manifests</code>. Edit there and the kubelet recreates them. Copy a backup to a directory <em>outside</em> the manifests folder, because every file inside it is treated as a manifest.</li>
+<li>If the API server is down, <code>kubectl</code> will not help. Use <code>crictl ps -a</code> and <code>crictl logs ID</code>, and read <code>journalctl -u kubelet --no-pager | tail -50</code>.</li>
+<li><strong>NotReady node:</strong> <code>systemctl status kubelet</code>, <code>journalctl -u kubelet</code>, then check <code>/var/lib/kubelet/config.yaml</code>, <code>/etc/kubernetes/kubelet.conf</code>, the container runtime (<code>systemctl status containerd</code>) and <code>systemctl enable --now kubelet</code>.</li>
+<li><strong>etcd backup:</strong> read the endpoint and certificate paths from <code>/etc/kubernetes/manifests/etcd.yaml</code> instead of remembering them. Run <code>etcdctl snapshot save FILE --endpoints=https://127.0.0.1:2379 --cacert=... --cert=... --key=...</code> and check it with <code>etcdutl snapshot status FILE</code>. To restore, run <code>etcdutl snapshot restore FILE --data-dir=NEWDIR</code>, then change the etcd hostPath volume in the manifest to the new directory.</li>
+<li><strong>Upgrade:</strong> <code>kubeadm upgrade plan</code>. On the first control plane: unhold and install the new <code>kubeadm</code>, run <code>kubeadm upgrade apply vX.Y.Z</code>, drain the node, install <code>kubelet</code> and <code>kubectl</code>, then <code>systemctl daemon-reload &amp;&amp; systemctl restart kubelet</code> and uncordon. Other nodes use <code>kubeadm upgrade node</code>. Upgrade one minor version at a time.</li>
+<li>Draining: <code>k drain NODE --ignore-daemonsets --delete-emptydir-data</code>. Cordon only stops new scheduling. Remember <code>k uncordon</code> at the end.</li>
+<li>Join a node: <code>kubeadm token create --print-join-command</code> on the control plane. Certificates: <code>kubeadm certs check-expiration</code> and <code>kubeadm certs renew all</code>.</li>
+<li>Taints: <code>k taint nodes NODE key=value:NoSchedule</code>. A trailing <code>-</code> removes it: <code>key=value:NoSchedule-</code>.</li>
+</ul>
+<h3>8. Troubleshooting order</h3>
+<ol>
+<li><code>k get pod -o wide</code> for the status and node.</li>
+<li><code>k describe pod NAME</code>: read the <em>Events</em> at the bottom first (scheduling, image pull, probes, volumes).</li>
+<li><code>k logs NAME -c CONTAINER --previous</code> for crashes.</li>
+<li>Services with no endpoints: <code>k get endpointslices -n NS</code> and compare the Service selector with the Pod labels.</li>
+<li>DNS: run <code>nslookup SERVICE.NS.svc.cluster.local</code> from a throwaway Pod; check CoreDNS Pods and its ConfigMap in <code>kube-system</code>.</li>
+<li>Pending PVC: check the StorageClass, access mode, size and <code>volumeBindingMode</code>.</li>
+</ol>
+<h3>9. Verify like a client</h3>
+<pre>k run tmp --rm -it --restart=Never --image=busybox:1.36 -- wget -qO- -T 3 web.lab
+k auth can-i list pods -n lab --as system:serviceaccount:lab:builder
+k rollout status deploy/web -n lab
+k get pod web -n lab -o yaml | grep -A3 resources</pre>
+<ul>
+<li>Check a Service, Ingress or NetworkPolicy by sending a request, not by reading the YAML.</li>
+<li><code>--rm</code> removes the throwaway Pod when you exit, so it does not pollute the namespace.</li>
+</ul>
+<h3>10. Mistakes that cost points</h3>
+<ul>
+<li>Wrong context or namespace. Always copy the context command and use <code>-n</code>.</li>
+<li>NetworkPolicy: in <code>ingress.from</code> or <code>egress.to</code>, two list items mean OR, while <code>namespaceSelector</code> and <code>podSelector</code> in the same item mean AND. An empty <code>podSelector: {}</code> selects every Pod in the namespace. Egress policies usually need a DNS rule (UDP and TCP 53).</li>
+<li>RBAC: a Role and RoleBinding are namespaced. A ServiceAccount subject needs its <code>namespace</code>. Test with <code>auth can-i --as</code>.</li>
+<li>Labels and selectors that do not match, so a Service has no endpoints. Deployment selector labels are immutable.</li>
+<li>PV and PVC: <code>storageClassName: ""</code> opts out of dynamic provisioning. The access modes and the requested size must be satisfied by the PV.</li>
+<li>Deleting or changing something the task did not ask for. Do not "tidy up" resources that already exist.</li>
+<li>Not saving the file the task asks for, or saving it on the wrong host.</li>
+<li>Leaving a control-plane edit half done. After changing a static Pod manifest wait a minute, then confirm with <code>k get pods -n kube-system</code>.</li>
+<li>Helm and Kustomize tasks: <code>helm list -A</code>, <code>helm repo add</code>, <code>helm search repo</code>, <code>helm install NAME CHART --set k=v -n NS --create-namespace</code>, <code>helm upgrade</code>, <code>helm rollback</code>. For Kustomize use <code>k kustomize DIR</code> to preview and <code>k apply -k DIR</code> to apply.</li>
+</ul>
+<h3>11. Practise this way</h3>
+<ul>
+<li>Run the <strong>Full exam</strong> with the timer on, with only the shortcuts above and the allowed documentation sites. Review every failed check, then redo that task from scratch without notes.</li>
+<li>Do the 30-minute drills often rather than one long session. Speed with <code>kubectl</code> and <code>vim</code> is the largest gain.</li>
+<li>Rebuild the cluster tasks (upgrade, etcd, kubelet repair) at least twice on throwaway VMs. They are the ones where typing from memory does not work and the steps must be second nature.</li>
+</ul>
 </section>`;
 
 const originalTips = [
