@@ -6,12 +6,14 @@ Read `README.md` for the layout and the mock exam workflow.
 ## Deployment (read before every push)
 
 - Hosted on **Cloudflare Workers (static assets)**, project `kubelab`, serving only `./dist` (`wrangler.jsonc`).
-- The Cloudflare project is **connected to this GitHub repo and deploys automatically on every push**
+- The Cloudflare project is **connected to this GitHub repo** through Workers Builds
   (set up by the repo owner in the Cloudflare dashboard; it is not in this repo's files).
   Do not run `wrangler deploy` by hand and do not ask for Cloudflare credentials to deploy.
-- Confirmed from Workers Builds logs (2026-12-10): pushes to `main` run the production build (`npx wrangler deploy`);
-  every other branch runs `npx wrangler preview`, which needs the `previews` block in `wrangler.jsonc` (keep it).
-  A branch push therefore produces a preview, not a production deploy. Still not confirmed: whether a failing `verify` workflow blocks a production deploy.
+- Workers Builds trigger as read from the API on 2026-12-10: branch `main` only, watch paths `*`, deploy command `npx wrangler deploy`.
+  So every push to `main` deploys production (docs-only commits included), and branch pushes build nothing (no preview).
+  Keep the `previews` block in `wrangler.jsonc`: it is needed if the owner turns on non-production branch builds.
+- The deploy runs in parallel with the `verify` workflow; a failing workflow does **not** block it.
+  The gate is merging to `main` only through a PR whose `verify` checks passed.
 - The Cloudflare connector (`mcp__cloudflare__*`, OAuth) is available in sessions where the owner has connected it.
   Use it read-only to check build status and logs: list builds with `GET /accounts/{id}/builds/workers/{worker_tag}/builds`
   (worker `kubelab`, tag from `GET /accounts/{id}/workers/scripts`) and read logs with `GET /accounts/{id}/builds/builds/{build_uuid}/logs`.
@@ -30,7 +32,13 @@ Read `README.md` for the layout and the mock exam workflow.
 - In a cloud session the platform may assign the branch (for example `claude/<name>`) before work starts; keep that branch
   unless the user explicitly asks for a different name in their message.
 
-## Verification (CI: `.github/workflows/verify.yml`, runs on every push)
+## Verification (CI: `.github/workflows/verify.yml`)
+
+The `changes` job (`docs/verification/ci-changes.sh`) decides what runs:
+- `static` and `api-harness` (~2 min) on every push and PR, skipped when only docs (`docs/` outside `docs/verification/`, `*.md`) changed.
+- `kind` (~10 min, real cluster) only on PRs whose **generated** exam scripts (`extract.js` output) or kind harness changed,
+  on manual runs ("Run workflow" on any branch) and monthly. Never on push. Run it manually before asking for a PR if you changed exam checks.
+- `lab-lint` (shellcheck) only when `docs/lab/` changed.
 
 Run from the repo root before pushing changes to `dist/`:
 
