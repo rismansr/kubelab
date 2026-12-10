@@ -297,14 +297,14 @@ function cLessonId(title) { const t = topics.find(t => t.v[0] === title); return
 
 function conceptCard(id) {
   const c = concepts[id];
-  const links = c.lessons.map(cLessonId).filter(Boolean).map(l => '<button class="tab" onclick="topic(\'' + l + '\')">' + esc(topics.find(t => t.id === l).v[0]) + ' ›</button>').join('');
-  return '<div class="ey">' + esc(c.kind) + '</div><h2>' + esc(c.name) + '</h2><p>' + cText(c.what) + '</p>' +
+  const links = c.lessons.map(cLessonId).filter(Boolean).map(l => '<button class="tab" onclick="topic(\'' + l + '\')">' + esc(data(topics.find(t => t.id === l))[0]) + ' ›</button>').join('');
+  return '<div class="ccard"><div class="ey">' + esc(c.kind) + '</div><h2>' + esc(c.name) + '</h2><p>' + cText(c.what) + '</p>' +
     '<div class="analogy life"><b>Everyday life</b>' + cText(c.life) + '</div>' +
     '<div class="analogy yours"><b>In your stack</b>' + cText(c.yours) + '</div>' +
     '<div class="analogy breaks"><b>Where the analogy breaks</b>' + cText(c.breaks) + '</div>' +
     (c.where ? '<h3>Find it on the cluster</h3><pre>' + esc(c.where) + '</pre>' : '') +
     (c.fail ? '<h3>When it fails</h3><p>' + cText(c.fail) + '</p>' : '') +
-    '<h3>Related lessons</h3><div class="lessonlinks">' + links + '</div>';
+    '<h3>Related lessons</h3><div class="lessonlinks">' + links + '</div></div>';
 }
 
 function conceptDiagram() {
@@ -346,23 +346,39 @@ function paintConcepts() {
   });
 }
 
-function sideTabs() { return '<div class="tools sidetabs" role="tablist">' + [['detail', 'Part details'], ['flow', 'Follow a flow']].map(t => '<button role="tab" id="ctab-' + t[0] + '" aria-selected="' + (cTab === t[0]) + '" class="tab' + (cTab === t[0] ? ' sel' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('') + '</div>'; }
-function sidePanel() { return sideTabs() + '<div id="cdetail" role="tabpanel"' + (cTab === 'detail' ? '' : ' hidden') + '>' + conceptCard(cSel) + '</div><div id="cflow" role="tabpanel"' + (cTab === 'flow' ? '' : ' hidden') + '>' + flowPanel() + '</div>'; }
-function refreshSide() { $('#cside').innerHTML = sidePanel(); $('#cside').scrollTop = 0; paintConcepts(); }
+const cNarrow = () => matchMedia('(max-width:1000px)').matches;
+function sideTabs() {
+  return '<div class="tools sidetabs">' + [['detail', 'Part details'], ['flow', 'Follow a flow']].map(t => '<button id="ctab-' + t[0] + '" data-f="tab-' + t[0] + '" aria-pressed="' + (cTab === t[0]) + '" class="tab' + (cTab === t[0] ? ' sel' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('') + '</div>';
+}
+function sidePanel() { return sideTabs() + '<div id="cdetail"' + (cTab === 'detail' ? '' : ' hidden') + '>' + conceptCard(cSel) + '</div><div id="cflow"' + (cTab === 'flow' ? '' : ' hidden') + '>' + flowPanel() + '</div>'; }
+// Re-rendering replaces the focused button; put focus back on the same control (or the nearest usable step control).
+function cKeep() { const a = document.activeElement; return a && a.closest && a.closest('#cside') ? a.dataset.f || '' : null; }
+function cRestore(key) {
+  if (key === null) return;
+  let el = key && $('#cside [data-f="' + key + '"]');
+  if (!el || el.disabled) el = $('#cside .stepctl button:not([disabled])');
+  if (el) el.focus({ preventScroll: true });
+}
+function refreshSide() { const k = cKeep(); $('#cside').innerHTML = sidePanel(); $('#cside').scrollTop = 0; paintConcepts(); cRestore(k); }
 function setTab(t) { cTab = t; if (t === 'detail') cStep = -1; refreshSide(); }
-function pickConcept(id) { cSel = id; cStep = -1; cTab = 'detail'; refreshSide(); }
+function pickConcept(id) {
+  cSel = id; cStep = -1; cTab = 'detail'; refreshSide();
+  if (cNarrow()) $('#cside').scrollIntoView({ behavior: 'smooth', block: 'start' });   // the card is below the diagram here
+}
 function openConcept(id) { modal(conceptCard(id)); }
 
 function flowPanel() {
-  const f = conceptFlows[cFlow];
-  return '<div class="tools flowtabs" role="tablist">' + conceptFlows.map((x, i) => '<button role="tab" aria-selected="' + (i === cFlow) + '" class="tab' + (i === cFlow ? ' sel' : '') + '" onclick="setFlow(' + i + ')">' + esc(x.name) + '</button>').join('') + '</div>' +
+  const f = conceptFlows[cFlow], name = id => id === 'users' ? 'Users' : concepts[id].name;
+  return '<div class="tools flowtabs">' + conceptFlows.map((x, i) => '<button data-f="flow-' + i + '" aria-pressed="' + (i === cFlow) + '" class="tab' + (i === cFlow ? ' sel' : '') + '" onclick="setFlow(' + i + ')">' + esc(x.name) + '</button>').join('') + '</div>' +
     '<p class="sub">' + cText(f.intro) + ' Step through it to light up the parts involved in the diagram.</p>' +
-    '<div class="tools stepctl"><button onclick="setStep(' + Math.max(0, cStep - 1) + ')" ' + (cStep <= 0 ? 'disabled' : '') + '>‹ Previous</button><button class="primary" onclick="setStep(' + (cStep + 1) + ')" ' + (cStep >= f.steps.length - 1 ? 'disabled' : '') + '>' + (cStep < 0 ? 'Start' : 'Next step') + ' ›</button>' + (cStep >= 0 ? '<button onclick="setStep(-1)">Clear</button>' : '') + '</div>' +
-    '<ol class="steps">' + f.steps.map((s, i) => '<li class="' + (i === cStep ? 'on' : '') + '"><button class="steptext" onclick="setStep(' + i + ')">' + cText(s[1]) + '</button>' + (i === cStep ? '<div class="stuck"><b>Stuck here?</b> ' + cText(s[2]) + '</div>' : '') + '</li>').join('') + '</ol>';
+    '<div class="tools stepctl"><button data-f="prev" onclick="setStep(' + Math.max(0, cStep - 1) + ')" ' + (cStep <= 0 ? 'disabled' : '') + '>‹ Previous</button><button data-f="next" class="primary" onclick="setStep(' + (cStep + 1) + ')" ' + (cStep >= f.steps.length - 1 ? 'disabled' : '') + '>' + (cStep < 0 ? 'Start' : 'Next step') + ' ›</button>' + (cStep >= 0 ? '<button data-f="clear" onclick="setStep(-1)">Clear</button>' : '') + '</div>' +
+    '<ol class="steps">' + f.steps.map((s, i) => '<li class="' + (i === cStep ? 'on' : '') + '"><button data-f="step-' + i + '" class="steptext" aria-current="' + (i === cStep ? 'step' : 'false') + '" onclick="setStep(' + i + ')">' + cText(s[1]) + '</button>' +
+      (i === cStep ? '<div class="lit"><b>Parts involved:</b> ' + s[0].map(id => '<span>' + esc(name(id)) + '</span>').join('') + '</div><div class="stuck"><b>Stuck here?</b> ' + cText(s[2]) + '</div>' : '') + '</li>').join('') + '</ol>';
 }
 function setFlow(i) { cFlow = i; cStep = -1; cTab = 'flow'; refreshSide(); }
 function setStep(i) {
-  cStep = i; cTab = 'flow'; $('#cflow').innerHTML = flowPanel(); paintConcepts();
+  const k = cKeep();
+  cStep = i; cTab = 'flow'; $('#cflow').innerHTML = flowPanel(); paintConcepts(); cRestore(k);
   const side = $('#cside'), li = side.querySelector('.steps li.on');
   if (li && side.scrollHeight > side.clientHeight) side.scrollTop = Math.max(0, li.offsetTop - 120);
 }

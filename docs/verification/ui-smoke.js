@@ -18,6 +18,9 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.click('.cdiagram .cn[data-c="scheduler"]'); ok((await p.textContent('#cdetail h2')) === 'kube-scheduler', 'clicking a part shows its card');
   await p.focus('.cdiagram .cn[data-c="etcd"]'); await p.keyboard.press('Enter'); ok((await p.textContent('#cdetail h2')) === 'etcd', 'parts work from the keyboard');
   await p.click('#ctab-flow'); await p.click('#cflow button.primary'); ok(await p.evaluate(() => [...document.querySelectorAll('.cdiagram .hl')].map(g => g.dataset.c).sort().join()) === 'apiserver,kubectl', 'flow step 1 lights kubectl and the API server');
+  await p.focus('#cflow .stepctl button.primary'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter');
+  ok(await p.evaluate(() => document.activeElement.dataset.f === 'next' && cStep === 2), 'keyboard focus stays on Next step after the panel re-renders');
+  ok((await p.textContent('#cflow li.on .lit')).includes('kube-controller-manager'), 'active step names the parts it lights up');
   await p.click('.cdiagram .cn[data-c="etcd"]'); ok(await p.evaluate(() => !document.querySelector('.cdiagram .hl') && !$('#cdetail').hidden), 'picking a part clears the flow highlight'); await p.click('#cdetail .lessonlinks button >> nth=0'); await p.waitForSelector('dialog[open] .tools'); ok((await p.textContent('#inside h2')).length > 0, 'lesson link opens the lesson'); await p.evaluate(() => dlg.close());
   ok(await p.evaluate(() => document.querySelectorAll('.atable tbody tr').length === conceptParts.length + conceptObjects.length), 'analogy table lists every part and object');
   // --- exam without node access
