@@ -324,6 +324,16 @@ const yamlNotes = [
 
 const examGuide = `
 <section class="panel">
+<h2>Build the practice lab</h2>
+<p>The lessons and the full mock exam need a kubeadm cluster you can reach over <code>ssh</code> with <code>sudo</code>. Three Ubuntu 22.04 or 24.04 VMs are enough. Total: 6 vCPU, 8 GB RAM, 60 GB disk.</p>
+<ul>
+<li><strong>Control plane</strong> (<code>cp1</code>): 2 vCPU, 4 GB RAM, 20 GB disk</li>
+<li><strong>Workers</strong> (<code>w1</code>, <code>w2</code>): 2 vCPU, 2 GB RAM, 20 GB disk each. Two schedulable workers are needed for the drain and taint tasks</li>
+</ul>
+<p>Create the VMs with Multipass or provision them yourself (Hyper-V, VirtualBox, KVM, Proxmox, Azure). Build the cluster with the Ansible playbook or the shell scripts, then run the add-on script: Calico, Metrics Server, a default StorageClass, Gateway API, and a controller for IngressClass <code>lab</code> and GatewayClass <code>lab</code>.</p>
+<p><a href="https://github.com/rismansr/kubelab/blob/main/docs/lab-setup.md" target="_blank" rel="noopener">Lab setup guide: sizing, VM options, scripts, add-ons, troubleshooting</a></p>
+</section>
+<section class="panel">
 <h2>Prepare your lab cluster</h2>
 <p>Create the <code>lab</code> namespace and apply only the <code>dns-test</code> Pod from the YAML examples. The first Workloads lesson creates the <code>web</code> Deployment and the first Networking lesson creates its Service, so do not apply those two manifests as well (it fails with <code>AlreadyExists</code>). Later lessons assume both exist. Use a fresh lab cluster or namespace for exercises that reuse the same resource names. Use separate kubeadm VMs for installation, upgrade, high availability, and recovery practice.</p>
 <pre>kubectl config get-contexts
