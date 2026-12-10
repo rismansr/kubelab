@@ -9,6 +9,7 @@ Reproduces the evidence in `../cka-review.md`. Nothing here changes `dist/`.
 | `sandbox.sh` | Starts an API-only Kubernetes (etcd + kube-apiserver, RBAC on) with fake nodes, a default StorageClass, Gateway API CRDs, kube-dns and kubeadm-config |
 | `solve-and-check.sh` | Runs the **generated** check script before and after one reference solution per task; every outcome must go FAIL → PASS |
 | `solve-and-check.sh` (`RUNTIME=1`) | Same comparison on a real kind cluster: no `STATIC`, ssh emulated with `docker exec`, real node names, `break.sh` faults injected first. Run by the `kind` CI job |
+| `ci-changes.sh` | Decides which CI jobs a change needs: `app` (static + API harness), `exam` (kind), `lab` (lab shellcheck) |
 | `ui-smoke.js` | Headless Chromium walk through prepare → start → submit → import results → history, with and without node access |
 | `results/*.txt` | Output of the runs (2026-12-09, Kubernetes v1.37.4) |
 
@@ -50,3 +51,6 @@ The sandbox has no kubelet, scheduler, CNI, CoreDNS or controllers.
 
 `kindssh <container> <cmd>` is `docker exec <container> bash -c "<cmd>"`; the job also installs a no-op `sudo` and copies `etcdctl`/`etcdutl` into the control-plane node. Per-clause traces: `CHECK_DEBUG=1 CHECK_LOG=file bash check-all.sh ...`.
 Result of the last green run: `results/kind-runtime.txt`.
+
+The `kind` CI job runs only on pull requests whose generated exam scripts or kind harness changed (`ci-changes.sh` compares the `extract.js` output at the PR base and head), on manual runs and monthly.
+`ci-changes.sh <base-commit>` prints `app`, `exam` and `lab` for the checked-out commit; run it locally to see what CI will run.
