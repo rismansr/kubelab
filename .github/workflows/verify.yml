@@ -75,7 +75,9 @@ jobs:
         run: shellcheck -S warning out/setup-all.sh out/check-all.sh out/setup-20.sh out/check-20.sh out/cleanup.sh docs/verification/solve-and-check.sh docs/verification/sandbox.sh docs/verification/ci-changes.sh
       - name: UI smoke test
         run: |
-          npm i --no-save "playwright@$PLAYWRIGHT_VERSION" && npx playwright install --with-deps chromium
+          # no --with-deps: the runner image already has Chrome's system libraries, and on ubuntu-26.04 image
+          # 20261207.23 its apt sources lack the Ubuntu archive, so the font packages --with-deps asks for are not found
+          npm i --no-save "playwright@$PLAYWRIGHT_VERSION" && npx playwright install chromium
           python3 -m http.server 8099 --directory dist &
           sleep 2 && node docs/verification/ui-smoke.js
   api-harness:
