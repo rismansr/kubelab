@@ -85,6 +85,23 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   // old-format history renders and imports
   await p.evaluate(() => { state.history.push({ date: '2026-01-01T00:00:00Z', score: 70, count: 14, total: 20, duration: 120, breakdown: domains.map(d => ({ passed: 1, total: 2, points: 3 })), results: [{ id: 0, points: 5 }, { id: 1, points: 2 }] }); save(); render(); });
   ok((await p.textContent('#app')).includes('Observability team access · 5/5'), 'old history entry (no max) renders as n/5');
+  // --- phone layout and accessibility
+  await p.setViewportSize({ width: 390, height: 800 });
+  for (const h of ['overview', 'topics', 'commands', 'yaml', 'practice', 'exams', 'full-exam', 'how-it-works']) {
+    await p.evaluate(h => { location.hash = h; }, h); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone: #' + h + ' has no sideways page scroll');
+  }
+  await p.setViewportSize({ width: 1280, height: 720 });
+  await p.evaluate(() => { location.hash = 'topics'; }); await p.waitForSelector('.domain > button');
+  ok(await p.evaluate(() => [...document.querySelectorAll('.domain > button')].every(b => b.getAttribute('aria-expanded') === 'false')), 'topic map: domain rows start collapsed with aria-expanded=false');
+  await p.click('.domain > button >> nth=0'); ok(await p.evaluate(() => document.querySelector('.domain > button').getAttribute('aria-expanded') === 'true'), 'topic map: expanding sets aria-expanded=true');
+  ok(await p.evaluate(() => !!document.querySelector('#live[aria-live=polite]')), 'a polite live region exists for timer announcements');
+  await p.evaluate(() => { location.hash = 'overview'; }); await p.waitForSelector('#clock[role=timer]');
+  await p.click('#play'); await p.waitForTimeout(150); ok((await p.textContent('#live')) === 'Timer started', 'starting the practice timer is announced');
+  await p.click('#play');
+  await p.evaluate(() => { localStorage['kube.ui.theme'] = 'dark'; document.documentElement.classList.remove('light'); themeUi(); });
+  await p.click('#themebtn'); ok(await p.evaluate(() => document.documentElement.classList.contains('light') && localStorage['kube.ui.theme'] === 'light'), 'theme toggle switches to light and remembers it');
+  await p.click('#themebtn'); ok(await p.evaluate(() => !document.documentElement.classList.contains('light')), 'theme toggle returns to dark');
   ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
 })();
