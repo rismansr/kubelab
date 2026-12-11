@@ -97,7 +97,7 @@ function buildIndex(){
     [...new Set((v[3]+'\n'+v[5]).split('\n').map(l=>l.trim()).filter(Boolean))].forEach(l=>cmds.push({k:'cmd',t:l,s:title,id:t.id,h:(l+' '+title).toLowerCase().replace(/[-_]/g,' ')}));
   });
   yamlNames.forEach((n,i)=>yaml.push({k:'yaml',t:n,s:'YAML example',i,h:(n+' '+(yamlNotes[i]||'')).toLowerCase(),b:String(state.yaml[i]??manifests[i]).toLowerCase()}));
-  conceptParts.concat(conceptObjects).forEach(id=>{const c=concepts[id];cons.push({k:'concept',t:c.name,s:'Cluster concepts · '+c.kind,id,h:(c.name+' '+c.kind).toLowerCase(),b:[c.what,c.life,c.yours].join(' ').toLowerCase()})});
+  conceptParts.concat(conceptObjects).forEach(id=>{const c=concepts[id];cons.push({k:'concept',t:c.name,s:'Cluster concepts · '+c.kind,id,h:(c.name+' '+c.kind).toLowerCase(),b:[c.what].concat(c.life,c.it).join(' ').toLowerCase()})});
   pages.forEach((n,i)=>pg.push({k:'page',t:n,s:'Page',n:i,h:n.toLowerCase()}));
   examCases.forEach(c=>tasks.push({k:'task',t:c[1],s:'Mock exam task · '+domains[c[0]][0],h:(c[1]+' '+domains[c[0]][0]).toLowerCase()}));
   return {lessons,cmds,yaml,cons,pg,tasks};

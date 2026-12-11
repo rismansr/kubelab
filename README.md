@@ -19,7 +19,7 @@ If the saved data is damaged or the browser blocks storage, the app still opens 
 | `dist/data.js`, `dist/extra.js` | Domains, lessons, YAML manifests, exam guide |
 | `dist/exam.js`, `dist/exam-extra.js` | Full mock exam: task pool, setup-script, check-script and cleanup generators, weighted scoring |
 | `dist/topics-more.js` | Lessons appended after the originals (ids never change) |
-| `dist/concepts.js` | "Cluster concepts" page (`#how-it-works`): clickable cluster diagram, step-through flows, and analogies (everyday life, Azure/.NET/Ansible) for each part |
+| `dist/concepts.js` | "Cluster concepts" page (`#how-it-works`): clickable cluster diagram, step-through flows, and analogies (everyday life, and vendor-neutral IT terms that pair AWS, Azure and Google Cloud) for each part |
 | `dist/local-edits.js` | Migration of lesson/YAML edits saved by older versions |
 | `dist/app.js`, `dist/ux.js`, `dist/style.css` | UI and styling. `ux.js` holds the shared pieces: safe storage loading, banner, header chips for a running mock or drill, global search, copy buttons, timer cue |
 | `dist/fonts/` | Self-hosted Inter (variable, Latin subset, SIL Open Font License) |
