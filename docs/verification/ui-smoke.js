@@ -102,6 +102,24 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.evaluate(() => { localStorage['kube.ui.theme'] = 'dark'; document.documentElement.classList.remove('light'); themeUi(); });
   await p.click('#themebtn'); ok(await p.evaluate(() => document.documentElement.classList.contains('light') && localStorage['kube.ui.theme'] === 'light'), 'theme toggle switches to light and remembers it');
   await p.click('#themebtn'); ok(await p.evaluate(() => !document.documentElement.classList.contains('light')), 'theme toggle returns to dark');
+  // --- "On this page" contents on the long pages: column on wide screens, collapsed row below, current section highlighted
+  await p.setViewportSize({ width: 1440, height: 900 });
+  for (const [h, n] of [['commands', 5], ['yaml', 11], ['practice', 8]]) {
+    await p.evaluate(h => { location.hash = h; }, h); await p.waitForSelector('.toc-lg li');
+    ok(await p.evaluate(n => getComputedStyle($('.toc-lg')).display === 'block' && getComputedStyle($('.toc-sm')).display === 'none' && document.querySelectorAll('.toc-lg li.l1').length === n && getComputedStyle($('.toc-lg')).position === 'sticky', n), '#' + h + ': contents column lists ' + n + ' sections');
+    await p.click('.toc-lg li.l1 >> nth=' + (n - 1));
+    ok(await p.waitForFunction(() => { const last = [...document.querySelectorAll('.toc-lg li.l1')].pop(); return last.classList.contains('on') || last.classList.contains('open'); }, null, { timeout: 4000 }).then(() => true, () => false), '#' + h + ': clicking a section scrolls to it and highlights it');
+  }
+  await p.evaluate(() => { location.hash = 'commands'; }); await p.waitForSelector('.toc-lg li'); await p.evaluate(() => scrollTo(0, 0));
+  await p.fill('#cq', 'etcdctl'); ok(await p.evaluate(() => document.querySelectorAll('.toc-lg li.l1').length >= 1 && document.querySelectorAll('.toc-lg li.l1').length < 5 && document.querySelectorAll('#cmds h3').length === document.querySelectorAll('.toc-lg li.l2').length), 'command search narrows the contents to matching domains and lessons');
+  await p.fill('#cq', ''); await p.evaluate(() => scrollTo(0, 3000)); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => document.documentElement.scrollHeight > innerHeight + 3000 && Math.abs($('#cq').getBoundingClientRect().top - 8) < 2), 'command search box stays in view while scrolling the full list');
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { location.hash = 'yaml'; }); await p.waitForSelector('.toc-sm');
+  ok(await p.evaluate(() => getComputedStyle($('.toc-lg')).display === 'none' && !$('.toc-sm').open && document.documentElement.scrollWidth <= innerWidth + 1), 'phone: contents collapse to one row with no sideways scroll');
+  await p.click('.toc-sm summary'); await p.click('.toc-sm li >> nth=5'); await p.waitForTimeout(900);
+  ok(await p.evaluate(() => !$('.toc-sm').open && Math.abs(document.querySelectorAll('.tocmain [data-toc]')[5].getBoundingClientRect().top - 78) < 40), 'phone: picking a section closes the row and scrolls to it');
+  await p.setViewportSize({ width: 1280, height: 720 });
   // --- first-visit UX review fixes (F1 to F7)
   await p.setViewportSize({ width: 1366, height: 768 });
   await p.evaluate(() => { localStorage.clear(); state.levels = {}; state.history = []; state.sim = null; labAsk = false; location.hash = 'overview'; render(); });
