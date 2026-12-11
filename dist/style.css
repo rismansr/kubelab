@@ -45,3 +45,7 @@ html.light img,html.light video{filter:invert(1) hue-rotate(180deg)}
 @media(min-width:751px){body.rail .profile .themebtn .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 .themebtn b{background:none;padding:0;border-radius:0;color:inherit;width:19px;text-align:center}
 @media(max-width:750px){.themebtn{width:auto}}
+
+.nb .what{max-width:62ch;color:#edf1f9}.nb .what strong{color:#fff}
+.callout{margin:12px 0;padding:10px 14px;border:1px solid #3a5a8c;border-left-width:4px;border-radius:8px;background:#16253d;max-width:78ch}.callout .tools{margin-top:10px}.callout a{color:#9cc2ff}
+.ready .gap{color:#9fb0c8}.ready .gap.ok{color:#81ddbb}
