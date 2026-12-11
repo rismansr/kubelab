@@ -48,4 +48,4 @@ html.light img,html.light video{filter:invert(1) hue-rotate(180deg)}
 
 .nb .what{max-width:62ch;color:#edf1f9}.nb .what strong{color:#fff}
 .callout{margin:12px 0;padding:10px 14px;border:1px solid #3a5a8c;border-left-width:4px;border-radius:8px;background:#16253d;max-width:78ch}.callout .tools{margin-top:10px}.callout a{color:#9cc2ff}
-.ready .gap{color:#9fb0c8}.ready .gap.ok{color:#81ddbb}
+.ready .gap.none{color:#9fb0c8}
