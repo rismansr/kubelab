@@ -150,3 +150,4 @@ dialog.search{width:min(680px,94vw);margin:10vh auto auto;padding:20px}dialog.se
 .sopt{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3);min-height:44px;padding:8px 10px;border-radius:var(--r-s);cursor:pointer}.sopt:hover,.sopt[aria-selected=true]{background:var(--accent-bg)}.sopt .st{min-width:0;overflow-wrap:anywhere}.sopt .ss{color:var(--text-3);font-size:var(--fs-xs);text-align:right;flex:none;max-width:45%}.sempty{color:var(--text-2);padding:var(--sp-3) 10px}
 
 .expired{margin:6px 0 10px;color:var(--warn)}
+.danger{background:var(--bad-bg);border-color:var(--bad);color:var(--bad);font-weight:620}.quick.dangerlink{color:var(--bad)}

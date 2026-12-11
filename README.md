@@ -7,6 +7,7 @@ Content and checks are validated against Kubernetes v1.37.4 (see `docs/`).
 
 Everything runs in the browser. Progress is stored in `localStorage` (`kube.study.v1`);
 use **Export / Import progress** on the Overview page to back it up or move it between browsers.
+**Reset all data** (same panel) erases every key starting with `kube.` after a confirmation that offers a backup first, then reloads into the first-visit state. New keys must keep the `kube.` prefix so the reset finds them.
 UI preferences are separate from the exported progress: the theme (`kube.ui.theme`), the collapsed sidebar (« at the bottom of the sidebar, or the `[` key, `kube.ui.rail`),
 the lesson you opened last (`kube.ui.lastLesson`, `kube.ui.lastStudy`), the open domains on the Lessons page (`kube.ui.openDomains`) and the time of the last backup (`kube.ui.lastBackup`).
 If the saved data is damaged or the browser blocks storage, the app still opens and shows a banner (a copy of damaged data is kept in `kube.study.v1.bak`).
