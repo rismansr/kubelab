@@ -113,7 +113,7 @@ function examTick(){
   const e=state.exam;
   if(e?.phase!=='active')return;
   const remaining=Math.ceil((e.end-Date.now())/1000);
-  if(remaining<=0){announce('Time expired');lockExam('Time expired');return}if((remaining===600||remaining===60)&&e.warned!==remaining){e.warned=remaining;announce(remaining===600?'10 minutes remaining':'1 minute remaining')}
+  if(remaining<=0){timeUp('Full exam time expired');lockExam('Time expired');return}if((remaining===600||remaining===60)&&e.warned!==remaining){e.warned=remaining;announce(remaining===600?'10 minutes remaining':'1 minute remaining')}
   if($('#examclock'))$('#examclock').textContent=fmt(remaining);
 }
 function stepExam(at){state.exam.at=at;save();render()}
