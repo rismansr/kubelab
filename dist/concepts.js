@@ -1,4 +1,4 @@
-// "How it works" page: cluster diagram, request flows and analogies for each Kubernetes part.
+// "Cluster concepts" page (#how-it-works): cluster diagram, request flows and analogies for each Kubernetes part.
 // Lesson links use the default lesson titles (domains[g][4][j][0]); check-invariants.js verifies they exist.
 // Text fields may use `backticks` for inline code.
 

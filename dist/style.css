@@ -59,3 +59,13 @@ html.light img,html.light video{filter:invert(1) hue-rotate(180deg)}
 #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:#a3b0c3;font-size:12px;padding:6px 2px;min-height:48px;border-radius:8px}
 #tabbar button.on{color:#9cc2ff;background:#1a2230}#tabbar svg{display:block;width:22px;height:22px}
 article{padding-bottom:84px}}
+/* Lesson page (#lesson/<id>): readable line length, small section headings, previous/next cards */
+.lesson{max-width:880px}.lesson .ey a{color:#8eb8ff}.lesson h1{font-size:clamp(26px,2.6vw,38px);letter-spacing:-1px}.lesson h1:focus:not(:focus-visible){outline:none}
+.lesson>.tools{margin:0 0 17px}.lesson .panel h2{font-size:15px;margin:20px 0 6px}.lesson .panel h2:first-child{margin-top:0}.lesson .panel p{color:#c9d4e4;max-width:75ch}
+.pager{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pager a{display:block;text-decoration:none;color:#e9eef8;background:#141b25;border:1px solid #2b3442;border-radius:10px;padding:12px 15px}.pager a:hover{background:#1b2533}.pager a small{display:block;color:#8eb8ff;font-size:12px}.pager .next{text-align:right;grid-column:2}
+@media(max-width:650px){.pager{grid-template-columns:1fr}.pager .next{grid-column:auto;text-align:left}}
+/* Lesson outline: the current domain's lessons with their status. Column from 1280px, collapsed row below that. */
+.lessonwrap{display:block}.outline-lg{display:none}.outline-sm{border:1px solid #2b3442;background:#141b25;border-radius:10px;padding:9px 14px;margin:0 0 12px}.outline-sm summary{margin:0}.outline-sm summary small{display:block;font:400 12px/1.5 Inter,system-ui,sans-serif;color:#9fb0c8;font-size:12px}.outline-sm[open] summary{margin-bottom:10px}
+.outline-lg select,.outline-sm select{width:100%;font-size:13px;margin-bottom:6px}.outline-lg .sub{font-size:12px;margin:4px 0 8px}
+.lessonwrap ol{list-style:none;margin:0;padding:0}.lessonwrap ol a{display:flex;gap:9px;align-items:baseline;text-decoration:none;color:#c9d4e4;font-size:14px;padding:6px 8px;border-radius:7px;line-height:1.35}.lessonwrap ol a:hover{background:#1b2533}.lessonwrap ol a b{width:14px;flex:none;text-align:center;color:#71809a;font-weight:400}.lessonwrap ol a.s1 b{color:#e3b955}.lessonwrap ol a.s2 b{color:#5fcf8f}.lessonwrap ol a[aria-current]{background:#1b3052;color:#9cc2ff;font-weight:600}
+@media(min-width:1280px){.lessonwrap{display:grid;grid-template-columns:minmax(0,880px) 270px;gap:24px;align-items:start}.outline-sm{display:none}.outline-lg{display:block;position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;border:1px solid #2b3442;background:#141b25;border-radius:10px;padding:14px}}

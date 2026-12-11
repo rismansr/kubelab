@@ -31,9 +31,9 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   ok(await p.evaluate(() => topics.length) === 49, 'topic count 49 (got ' + await p.evaluate(() => topics.length) + ')');
   // legacy progress survives: ids are unchanged for the first lessons
   ok(await p.evaluate(() => topics[0].v[0] === 'RBAC' && topics[9].v[0] === 'ClusterRoles & cluster-wide RBAC'), 'old ids stable, new topics appended');
-  // --- How it works page
+  // --- Cluster concepts page (hash kept as #how-it-works)
   await p.goto(BASE + '/#how-it-works'); await p.waitForSelector('.cdiagram');
-  ok((await p.textContent('#crumb')) === 'How it works', 'concepts page opens from its hash');
+  ok((await p.textContent('#crumb')) === 'Cluster concepts', 'concepts page opens from its hash');
   const parts = await p.evaluate(() => conceptParts.every(id => document.querySelector('.cdiagram .cn[data-c="' + id + '"]')));
   ok(parts, 'every diagram part is drawn and clickable');
   await p.click('.cdiagram .cn[data-c="scheduler"]'); ok((await p.textContent('#cdetail h2')) === 'kube-scheduler', 'clicking a part shows its card');
@@ -42,7 +42,7 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.focus('#cflow .stepctl button.primary'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter');
   ok(await p.evaluate(() => document.activeElement.dataset.f === 'next' && cStep === 2), 'keyboard focus stays on Next step after the panel re-renders');
   ok((await p.textContent('#cflow li.on .lit')).includes('kube-controller-manager'), 'active step names the parts it lights up');
-  await p.click('.cdiagram .cn[data-c="etcd"]'); ok(await p.evaluate(() => !document.querySelector('.cdiagram .hl') && !$('#cdetail').hidden), 'picking a part clears the flow highlight'); await p.click('#cdetail .lessonlinks button >> nth=0'); await p.waitForSelector('dialog[open] .tools'); ok((await p.textContent('#inside h2')).length > 0, 'lesson link opens the lesson'); await p.evaluate(() => dlg.close());
+  await p.click('.cdiagram .cn[data-c="etcd"]'); ok(await p.evaluate(() => !document.querySelector('.cdiagram .hl') && !$('#cdetail').hidden), 'picking a part clears the flow highlight'); await p.click('#cdetail .lessonlinks button >> nth=0'); await p.waitForSelector('.lesson h1'); ok(await p.evaluate(() => /^#lesson\/\d+-\d+$/.test(location.hash) && !dlg.open && $('#app h1').textContent.length > 0), 'lesson link opens the lesson page'); await p.goBack(); await p.waitForSelector('.cdiagram'); ok((await p.textContent('#crumb')) === 'Cluster concepts', 'Back returns from a lesson to the concepts page');
   ok(await p.evaluate(() => document.querySelectorAll('.atable tbody tr').length === conceptParts.length + conceptObjects.length), 'analogy table lists every part and object');
   // sidebar rail: collapses, widens the diagram, keeps the logo inside, survives a reload, toggles with [
   const w0 = await p.evaluate(() => $('.cdiagram').getBoundingClientRect().width);
@@ -87,7 +87,7 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   ok((await p.textContent('#app')).includes('Observability team access · 5/5'), 'old history entry (no max) renders as n/5');
   // --- phone layout and accessibility
   await p.setViewportSize({ width: 390, height: 800 });
-  for (const h of ['overview', 'topics', 'commands', 'yaml', 'practice', 'exams', 'full-exam', 'how-it-works']) {
+  for (const h of ['overview', 'topics', 'commands', 'yaml', 'practice', 'exams', 'full-exam', 'how-it-works', 'lesson/0-0']) {
     await p.evaluate(h => { location.hash = h; }, h); await p.waitForTimeout(150);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone: #' + h + ' has no sideways page scroll');
   }
@@ -114,11 +114,29 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.click('.labask >> text=Yes, start the timer'); await p.waitForSelector('#simclock');
   ok(await p.evaluate(() => !!state.sim && localStorage['kube.ui.labReady'] === '1' && !('labReady' in JSON.parse(localStorage['kube.study.v1'] || '{}'))), 'confirming starts the quick practice and remembers it outside kube.study.v1');
   await p.evaluate(() => { state.sim = null; save(); render(); });
-  await p.evaluate(() => topic('0-0')); ok(/Lesson 1 of \d+/.test(await p.textContent('#inside .ey')), 'lesson shows its position');
-  await p.click('#inside button:has-text("Next:")'); ok(/Lesson 2 of/.test(await p.textContent('#inside .ey')), 'Next opens the following lesson');
-  await p.evaluate(() => { dlg.close(); document.documentElement.classList.add('light'); go(6); });
+  // lessons are pages at #lesson/<id>: position, next/previous, Back, deep link, mastery
+  await p.evaluate(() => go(1)); await p.click('.domain > button >> nth=0'); await p.click('.domain .item >> nth=0'); await p.waitForSelector('.lesson h1');
+  ok(/Lesson 1 of \d+/.test(await p.textContent('.lesson .ey')) && await p.evaluate(() => location.hash === '#lesson/0-0' && !dlg.open && document.activeElement === $('#app h1')), 'a Topic map row opens the lesson as a page with its position and focus on the title');
+  ok(await p.evaluate(() => $('#nav button.on').textContent === 'Topic map' && /^Lesson 1 of/.test($('#crumb').textContent) && document.title.startsWith('RBAC')), 'lesson page keeps Topic map selected and names the lesson in the crumb and tab title');
+  await p.click('.pager a.next'); ok(await p.waitForFunction(() => location.hash === '#lesson/0-1' && lesson === '0-1' && /Lesson 2 of/.test($('.lesson .ey').textContent)).then(() => true, () => false), 'Next opens the following lesson');
+  await p.click('.pager a.prev'); ok(await p.waitForFunction(() => location.hash === '#lesson/0-0' && lesson === '0-0' && /Lesson 1 of/.test($('.lesson .ey').textContent)).then(() => true, () => false), 'Previous goes back one lesson');
+  await p.goBack(); await p.waitForFunction(() => lesson === '0-1'); await p.goBack(); await p.waitForFunction(() => lesson === '0-0'); await p.goBack(); await p.waitForFunction(() => location.hash === '#topics' && !lesson);
+  ok(await p.evaluate(() => !lesson && document.querySelector('.domain > button').getAttribute('aria-expanded') === 'true'), 'browser Back returns to the Topic map with the lesson domain still open');
+  await p.goto(BASE + '/#lesson/2-3'); await p.waitForSelector('.lesson h1');
+  ok(await p.evaluate(() => $('#app h1').textContent === data(topics.find(t => t.id === '2-3'))[0]), 'a lesson URL opens that lesson directly (bookmark)');
+  ok(await p.evaluate(() => { const o = $('.outline-lg'), cur = o.querySelector('a[aria-current=page]'); return getComputedStyle(o).display === 'block' && getComputedStyle($('.outline-sm')).display === 'none' && o.querySelectorAll('ol a').length === topics.filter(t => t.g === 2).length && cur && cur.getAttribute('href') === '#lesson/2-3'; }), 'wide screen: outline column lists the domain lessons and marks the current one');
+  await p.click('#masterbtn'); ok(await p.evaluate(() => $('.outline-lg a[aria-current=page]').classList.contains('s2') && /1 mastered/.test($('.outline-lg .sub').textContent)), 'outline shows the lesson as mastered after marking it');
+  await p.selectOption('.outline-lg select', '4'); await p.waitForFunction(() => lesson && topics.find(t => t.id === lesson).g === 4); ok(true, 'the domain switcher opens a lesson in the chosen domain');
+  await p.goBack(); await p.waitForFunction(() => lesson === '2-3');
+  await p.setViewportSize({ width: 1024, height: 768 }); ok(await p.evaluate(() => getComputedStyle($('.outline-lg')).display === 'none' && !$('.outline-sm').open && $('.outline-sm').getBoundingClientRect().height < 80), 'narrower screen: outline collapses to one row above the title');
+  await p.click('.outline-sm summary'); await p.click('.outline-sm ol a >> nth=0'); await p.waitForFunction(() => lesson === '2-0'); ok(true, 'collapsed outline links open a lesson'); await p.goBack(); await p.waitForFunction(() => lesson === '2-3'); await p.setViewportSize({ width: 1366, height: 768 });
+  ok(await p.evaluate(() => JSON.parse(localStorage['kube.study.v1']).levels['2-3'] === 2 && $('#masterbtn').disabled), 'Mark as mastered saves to kube.study.v1 and stays on the lesson');
+  await p.click('.lesson .tools button:has-text("Edit lesson")'); await p.waitForSelector('dialog[open] #edit'); await p.evaluate(() => { inside.querySelector('textarea').value = 'Edited title'; }); await p.click('#edit button.primary');
+  ok(await p.evaluate(() => !dlg.open && $('#app h1').textContent === 'Edited title'), 'editing a lesson closes the dialog and shows the edit on the page');
+  await p.evaluate(() => { delete state.edits['2-3']; delete state.levels['2-3']; save(); location.hash = 'lesson/nope'; }); await p.waitForFunction(() => !lesson && page === 0); ok(true, 'an unknown lesson id falls back to the overview');
+  await p.evaluate(() => { document.documentElement.classList.add('light'); go(6); });
   ok(await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor === 'rgb(236, 240, 247)' && getComputedStyle(document.body).backgroundColor === 'rgb(236, 240, 247)'), 'light theme paints the whole canvas light (no black band below short pages)');
-  await p.evaluate(() => { topic('0-0'); }); ok(await p.evaluate(() => getComputedStyle(dlg).filter.startsWith('invert')), 'light theme also inverts the lesson dialog');
+  await p.evaluate(() => { notice('Test', 'Dialog'); }); ok(await p.evaluate(() => getComputedStyle(dlg).filter.startsWith('invert')), 'light theme also inverts dialogs');
   await p.evaluate(() => { dlg.close(); document.documentElement.classList.remove('light'); });
   await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => go(0));
   ok(await p.evaluate(() => getComputedStyle($('#tabbar')).display === 'flex' && getComputedStyle($('#nav')).display === 'none'), 'phone: bottom tab bar replaces the clipped horizontal nav');
