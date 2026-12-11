@@ -263,6 +263,21 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   ok(await p.evaluate(() => /has ended/.test($('.nb h1').textContent) && /Save or discard/.test($('#nextbtn').textContent)), 'expired quick mock: Overview says it has ended');
   await p.evaluate(() => { location.hash = 'exams'; }); await p.waitForSelector('.simbar'); await p.click('.simbar button:has-text("Discard attempt")'); await p.click('dialog button:has-text("Discard attempt")');
   await p.waitForSelector('.startgrid'); ok(await p.evaluate(() => !state.sim && !state.history.length && !JSON.parse(localStorage['kube.study.v1']).sim && $('#chipsim').hidden), 'discarding an expired quick mock removes it without adding history, and the chip goes');
+  // reset all data: confirmation, backup offer, every kube.* key erased, first-visit state afterwards, other keys untouched
+  await p.evaluate(() => { localStorage.clear(); localStorage['other.app'] = 'keep'; localStorage['kube.ui.theme'] = 'light'; localStorage['kube.ui.labReady'] = '1'; localStorage['kube.ui.rail'] = '1'; localStorage['kube.study.v1.bak'] = '{}'; state.levels = { '0-0': 2 }; state.history = []; save(); location.hash = 'overview'; render(); });
+  await p.waitForSelector('.backup'); await p.click('.backup summary'); await p.click('.backup .dangerlink');
+  ok(await p.evaluate(() => dlg.open && /cannot be undone/.test($('#inside').textContent) && document.activeElement.textContent === 'Cancel' && !!$('#resetbk') && !!$('#resetgo')), 'reset: asks first, says it cannot be undone, offers a backup, and focuses Cancel');
+  await p.click('#inside button:has-text("Cancel")'); ok(await p.evaluate(() => !dlg.open && !!localStorage['kube.study.v1'] && localStorage['kube.ui.labReady'] === '1'), 'reset: Cancel leaves everything as it was');
+  await p.click('.backup .dangerlink'); const [dl3] = await Promise.all([p.waitForEvent('download'), p.click('#resetbk')]);
+  ok(await p.evaluate(() => $('#resetbk').disabled && +localStorage['kube.ui.lastBackup'] > 0), 'reset: "Export a backup first" downloads the file from the dialog');
+  await Promise.all([p.waitForNavigation(), p.click('#resetgo')]); await p.waitForSelector('#inside h2');
+  ok(await p.evaluate(() => /All data erased/.test($('#inside h2').textContent)), 'reset: confirms once the page has reloaded');
+  ok(await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('kube.')).length === 0 && localStorage['other.app'] === 'keep' && !document.body.classList.contains('rail') && !state.history.length && !Object.keys(state.levels).length && !labReady() && /Start with/.test($('.nb h1').textContent)), 'reset: every kube.* key is gone, other keys stay, and Overview is back to the first-visit state');
+  await p.click('#inside button'); ok(await p.evaluate(() => !dlg.open && !sessionStorage.getItem('kube.reset')), 'reset: the notice shows once');
+  // a second tab with old data in memory must not write it back
+  const t2 = await ctx.newPage(); await t2.goto(BASE + '/#overview'); await t2.waitForSelector('h1'); await t2.evaluate(() => { state.levels = { '0-0': 2 }; save(); });
+  await p.bringToFront(); await p.evaluate(() => { localStorage.removeItem('kube.study.v1'); }); await t2.waitForNavigation({ timeout: 5000 }).catch(() => {}); await t2.waitForSelector('h1');
+  ok(await t2.evaluate(() => !Object.keys(state.levels).length && !localStorage['kube.study.v1']), 'reset: another open tab reloads instead of writing its old progress back'); await t2.close();
   // light theme: tokens, not a filter
   await p.evaluate(() => { document.documentElement.classList.add('light'); location.hash = 'overview'; render(); });
   ok(await p.evaluate(() => getComputedStyle($('header')).backgroundColor === 'rgb(243, 245, 250)' && getComputedStyle($('.primary')).filter === 'none' && getComputedStyle(document.body).filter === 'none'), 'light theme uses its own colours (no filter inversion), header has a background'); await p.evaluate(() => document.documentElement.classList.remove('light'));

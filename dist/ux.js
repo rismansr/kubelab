@@ -1,7 +1,7 @@
 // UX layer shared by every page: safe storage, banner, header chips, global search, copy buttons, timer cue.
 // Loaded before app.js; everything here runs from event handlers or render(), after app.js has defined its globals.
-const store={ok:true,damaged:false,raw:'',asked:false,dismissed:false};
-const uiGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},uiSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const store={ok:true,damaged:false,raw:'',asked:false,dismissed:false,resetting:false};
+const uiGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},uiSet=(k,v)=>{if(store.resetting)return;try{localStorage.setItem(k,v)}catch(e){}};
 const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 
 // ---- Storage: a blocked or damaged kube.study.v1 must never blank the app (audit E1)
@@ -22,6 +22,7 @@ function cleanState(s){
   return s;
 }
 function persist(state){
+  if(store.resetting)return;
   try{
     localStorage.setItem('kube.study.v1',JSON.stringify(state));
     if(!store.ok){store.ok=true;storeBanner()}
@@ -29,6 +30,18 @@ function persist(state){
     if(!store.asked&&navigator.storage&&navigator.storage.persist&&(Object.keys(state.levels).length||state.history.length)){store.asked=true;navigator.storage.persist().catch(()=>{})}
   }catch(e){if(store.ok){store.ok=false;storeBanner()}}
 }
+// ---- Reset all data: every key this app owns starts with "kube." (kube.study.v1, its .bak copy, kube.ui.*)
+function ownKeys(){const ks=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('kube.')===0)ks.push(k)}}catch(e){}return ks}
+function resetAll(){
+  store.resetting=true;                      // nothing may write the old state back while we leave
+  let failed=false;
+  try{ownKeys().forEach(k=>localStorage.removeItem(k))}catch(e){failed=true}
+  if(failed||ownKeys().length){store.resetting=false;notice('Could not erase everything','Your browser refused to delete some saved data. Clear site data for this site in the browser settings instead.');return}
+  try{sessionStorage.setItem('kube.reset','1')}catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);location.reload();
+}
+// another tab erased the data: leave this tab's in-memory copy behind instead of writing it back
+window.addEventListener('storage',e=>{if(!store.resetting&&(e.key===null||e.key==='kube.study.v1'&&e.newValue===null)){store.resetting=true;location.reload()}});
 function downloadRaw(){const url=URL.createObjectURL(new Blob([store.raw],{type:'text/plain'})),a=document.createElement('a');a.href=url;a.download='kubelab-damaged-data.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function banner(html){const b=document.getElementById('banner');if(b)b.innerHTML=html?'<div class="bn">'+html+'</div>':''}
 function storeBanner(){
