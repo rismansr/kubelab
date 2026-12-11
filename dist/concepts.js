@@ -309,10 +309,10 @@ function conceptCard(id) {
 
 function conceptDiagram() {
   const box = (id, x, y, w, h, label, cls = '') => {
-    const lines = label.split('\n'), click = concepts[id];
-    return '<g class="' + (click ? 'cn ' : 'cbox ') + cls + '" data-c="' + id + '"' + (click ? ' role="button" tabindex="0" aria-label="' + esc(concepts[id].name) + '" onclick="pickConcept(\'' + id + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();pickConcept(\'' + id + '\')}"' : '') + '>' +
+    const lines = label.split('\n'), click = concepts[id], vis = lines.join(' ').trim(), aname = click ? (vis === concepts[id].name ? vis : vis + ', ' + concepts[id].name) : '';
+    return '<g class="' + (click ? 'cn ' : 'cbox ') + cls + '" data-c="' + id + '"' + (click ? ' role="button" tabindex="0" aria-label="' + esc(aname) + '" onclick="pickConcept(\'' + id + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();pickConcept(\'' + id + '\')}"' : '') + '>' +
       '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (cls === 'podbox' ? 14 : 7) + '"/>' +
-      lines.map((l, i) => '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 5 + (i - (lines.length - 1) / 2) * 16) + '" text-anchor="middle">' + esc(l) + '</text>').join('') + '</g>';
+      '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 6 - (lines.length - 1) * 9.5) + '" text-anchor="middle">' + lines.map((l, i) => '<tspan x="' + (x + w / 2) + '" dy="' + (i ? 19 : 0) + '">' + esc(l) + '</tspan>').join(' ') + '</text></g>';
   };
   const arrow = (x1, y1, x2, y2, cls = '') => '<line class="carrow ' + cls + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" marker-end="url(#carr)"/>';
   const worker = (ox, n, pods) => '<rect class="zone" x="' + ox + '" y="258" width="365" height="196" rx="10"/><text class="zlabel" x="' + (ox + 16) + '" y="282">WORKER NODE ' + n + '</text>' +
@@ -321,15 +321,15 @@ function conceptDiagram() {
   return '<svg class="cdiagram" viewBox="0 0 960 530" role="group" aria-label="Kubernetes cluster diagram. Select a part to read about it.">' +
     '<defs><marker id="carr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7d93b4"/></marker></defs>' +
     '<rect class="zone cp" x="190" y="20" width="750" height="200" rx="10"/><text class="zlabel" x="206" y="44">CONTROL PLANE NODE</text>' +
-    '<text class="znote" x="924" y="44" text-anchor="end">Static Pods, started by the kubelet from /etc/kubernetes/manifests</text>' +
+    '<text class="znote" x="924" y="44" text-anchor="end">Static Pods run by the kubelet</text>' +
     arrow(150, 118, 453, 118) + arrow(385, 86, 453, 104) + arrow(385, 152, 453, 132) +
-    '<line class="carrow" x1="637" y1="118" x2="718" y2="118" marker-start="url(#carr)" marker-end="url(#carr)"/><text class="znote" x="677" y="168" text-anchor="middle">only the API server</text><text class="znote" x="677" y="182" text-anchor="middle">talks to etcd</text>' +
+    '<line class="carrow" x1="637" y1="118" x2="718" y2="118" marker-start="url(#carr)" marker-end="url(#carr)"/><text class="znote" x="705" y="168" text-anchor="middle">only the API server</text><text class="znote" x="705" y="187" text-anchor="middle">talks to etcd</text>' +
     arrow(260, 296, 520, 148) + arrow(374, 296, 540, 148, 'dash') + arrow(645, 296, 570, 148) + arrow(759, 296, 590, 148, 'dash') +
     arrow(150, 399, 204, 399) +
     box('kubectl', 20, 93, 130, 50, 'You\nkubectl') + box('users', 20, 374, 130, 50, 'Users\n(browser)') +
-    box('scheduler', 215, 62, 170, 48, 'kube-scheduler') + box('cm', 215, 128, 170, 48, 'controller-\nmanager') +
+    box('scheduler', 215, 62, 170, 48, 'kube-scheduler') + box('cm', 215, 128, 170, 48, 'controller\nmanager') +
     box('apiserver', 455, 90, 180, 56, 'kube-apiserver', 'key') + box('etcd', 720, 90, 180, 56, 'etcd') +
-    worker(190, 1, [['ingress', 'Gateway /\nIngress ctrl'], ['pod', 'app Pod'], ['pod', 'app Pod']]) +
+    worker(190, 1, [['ingress', 'Ingress or\nGateway'], ['pod', 'app Pod'], ['pod', 'app Pod']]) +
     worker(575, 2, [['coredns', 'CoreDNS'], ['pod', 'app Pod'], ['pod', 'app Pod']]) +
     box('cni', 190, 474, 750, 40, 'Pod network (CNI plugin): every Pod gets an IP and can reach every other Pod') +
     '</svg>';
@@ -338,15 +338,18 @@ function conceptDiagram() {
 function paintConcepts() {
   const svg = $('.cdiagram'); if (!svg) return;
   const lit = cStep >= 0 ? conceptFlows[cFlow].steps[cStep][0] : [];
-  svg.classList.toggle('dim', lit.length > 0);
-  svg.querySelectorAll('[data-c]').forEach(g => {
-    g.classList.toggle('sel', g.dataset.c === cSel && !lit.length);
-    g.classList.toggle('hl', lit.includes(g.dataset.c));
-    if (g.classList.contains('cn')) g.setAttribute('aria-pressed', g.dataset.c === cSel);
+  [svg, $('.cparts')].forEach(root => {
+    if (!root) return;
+    root.classList.toggle('dim', lit.length > 0);
+    root.querySelectorAll('[data-c]').forEach(g => {
+      g.classList.toggle('sel', g.dataset.c === cSel && !lit.length);
+      g.classList.toggle('hl', lit.includes(g.dataset.c));
+      if (g.classList.contains('cn')) g.setAttribute('aria-pressed', g.dataset.c === cSel);
+    });
   });
 }
 
-const cNarrow = () => matchMedia('(max-width:1000px)').matches;
+const cNarrow = () => matchMedia('(max-width:1399px)').matches;
 function sideTabs() {
   return '<div class="tools sidetabs">' + [['detail', 'Part details'], ['flow', 'Follow a flow']].map(t => '<button id="ctab-' + t[0] + '" data-f="tab-' + t[0] + '" aria-pressed="' + (cTab === t[0]) + '" class="tab' + (cTab === t[0] ? ' sel' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('') + '</div>';
 }
@@ -359,7 +362,7 @@ function cRestore(key) {
   if (!el || el.disabled) el = $('#cside .stepctl button:not([disabled])');
   if (el) el.focus({ preventScroll: true });
 }
-function refreshSide() { const k = cKeep(); $('#cside').innerHTML = sidePanel(); $('#cside').scrollTop = 0; paintConcepts(); cRestore(k); }
+function refreshSide() { const k = cKeep(); $('#cside').innerHTML = sidePanel(); addCopy($('#cside')); $('#cside').scrollTop = 0; paintConcepts(); cRestore(k); }
 function setTab(t) { cTab = t; if (t === 'detail') cStep = -1; refreshSide(); }
 function pickConcept(id) {
   cSel = id; cStep = -1; cTab = 'detail'; refreshSide();
@@ -383,16 +386,21 @@ function setStep(i) {
   if (li && side.scrollHeight > side.clientHeight) side.scrollTop = Math.max(0, li.offsetTop - 120);
 }
 
+// Narrow screens get the same parts as a grouped list (the SVG would render at 7 to 9 px there); it shares the highlighting.
+function partsList() {
+  const g = [['You', ['kubectl']], ['Control plane node', ['apiserver', 'etcd', 'scheduler', 'cm']], ['Every worker node', ['kubelet', 'kubeproxy', 'cri']], ['Add-ons that run as Pods', ['ingress', 'coredns', 'pod']], ['Cluster network', ['cni']]];
+  return '<div class="cparts" role="group" aria-label="Cluster parts">' + g.map(([n, ids]) => '<h3>' + n + '</h3><div class="partrow">' + ids.map(id => '<button class="cn partbtn" data-c="' + id + '" aria-pressed="false" onclick="pickConcept(\'' + id + '\')">' + esc(concepts[id].name) + '</button>').join('') + '</div>').join('') + '</div>';
+}
 function conceptsPage() {
   const all = conceptParts.concat(conceptObjects);
-  return '<p class="sub lead">Each part of Kubernetes in a few sentences, compared with everyday life and with tools you already use. Select a part of the diagram to read about it, or open <b>Follow a flow</b> to watch the parts work together.</p>' +
-    '<div class="cgrid"><section class="panel"><h2>The cluster</h2><div class="cscroll">' + conceptDiagram() + '</div>' +
+  return '<p class="sub lead">Each part of Kubernetes in a few sentences, compared with everyday life and with tools you already use. Select a part of the cluster to read about it, or open <b>Follow a flow</b> to watch the parts work together.</p>' +
+    '<div class="cgrid"><section class="panel"><h2>The cluster</h2><div class="cscroll">' + conceptDiagram() + '</div>' + partsList() +
     '<div class="legend"><span><i class="lg proc"></i>Process or service</span><span><i class="lg podl"></i>Pod</span><span><i class="lg arr"></i>Talks to the API server (dashed: kube-proxy)</span></div>' +
     '<p class="keyidea"><b>Key idea:</b> every arrow ends at the API server. The other components do not call each other: each one watches the API server for the objects it cares about and writes back what it did. (The API server does call the kubelet for <code>kubectl logs</code> and <code>exec</code>.)</p></section>' +
     '<section class="panel cdetail" id="cside" aria-live="polite">' + sidePanel() + '</section></div>' +
     '<section class="panel"><h2>Objects you create</h2><p class="sub">The things you write in YAML. Select one for the full card.</p><div class="ogrid">' +
     conceptObjects.map(id => '<button class="ocard" onclick="openConcept(\'' + id + '\')"><small>' + esc(concepts[id].kind) + '</small><strong>' + esc(concepts[id].name) + '</strong><span>' + cText(concepts[id].life) + '</span></button>').join('') + '</div></section>' +
-    '<section class="panel"><h2>All analogies</h2><p class="sub">Every part on one page, for quick review. This table also describes everything shown in the diagram.</p><div class="tablewrap"><table class="atable"><thead><tr><th scope="col">Kubernetes</th><th scope="col">Everyday life</th><th scope="col">In your stack</th><th scope="col">Where it breaks</th></tr></thead><tbody>' +
+    '<details class="panel fold"><summary><h2>All analogies</h2></summary><p class="sub">Every part on one page, for quick review. This table also describes everything shown in the diagram.</p><div class="tablewrap"><table class="atable"><thead><tr><th scope="col">Kubernetes</th><th scope="col">Everyday life</th><th scope="col">In your stack</th><th scope="col">Where it breaks</th></tr></thead><tbody>' +
     all.map(id => '<tr><th scope="row"><button class="linkish" onclick="openConcept(\'' + id + '\')">' + esc(concepts[id].name) + '</button></th><td>' + cText(concepts[id].life) + '</td><td>' + cText(concepts[id].yours) + '</td><td>' + cText(concepts[id].breaks) + '</td></tr>').join('') +
-    '</tbody></table></div></section>';
+    '</tbody></table></div></details>';
 }
