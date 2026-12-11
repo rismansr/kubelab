@@ -7,8 +7,9 @@ Content and checks are validated against Kubernetes v1.37.4 (see `docs/`).
 
 Everything runs in the browser. Progress is stored in `localStorage` (`kube.study.v1`);
 use **Export / Import progress** on the Overview page to back it up or move it between browsers.
-The theme (`kube.ui.theme`) and the collapsed or expanded state of the sidebar (« at the bottom of the sidebar, or the `[` key) is a separate
-UI preference in `kube.ui.rail`; it is not part of the exported progress.
+UI preferences are separate from the exported progress: the theme (`kube.ui.theme`), the collapsed sidebar (« at the bottom of the sidebar, or the `[` key, `kube.ui.rail`),
+the lesson you opened last (`kube.ui.lastLesson`, `kube.ui.lastStudy`), the open domains on the Lessons page (`kube.ui.openDomains`) and the time of the last backup (`kube.ui.lastBackup`).
+If the saved data is damaged or the browser blocks storage, the app still opens and shows a banner (a copy of damaged data is kept in `kube.study.v1.bak`).
 
 ## Layout
 
@@ -20,7 +21,8 @@ UI preference in `kube.ui.rail`; it is not part of the exported progress.
 | `dist/topics-more.js` | Lessons appended after the originals (ids never change) |
 | `dist/concepts.js` | "Cluster concepts" page (`#how-it-works`): clickable cluster diagram, step-through flows, and analogies (everyday life, Azure/.NET/Ansible) for each part |
 | `dist/local-edits.js` | Migration of lesson/YAML edits saved by older versions |
-| `dist/app.js`, `dist/style.css` | UI and styling |
+| `dist/app.js`, `dist/ux.js`, `dist/style.css` | UI and styling. `ux.js` holds the shared pieces: safe storage loading, banner, header chips for a running mock or drill, global search, copy buttons, timer cue |
+| `dist/fonts/` | Self-hosted Inter (variable, Latin subset, SIL Open Font License) |
 | `dist/_headers` | Security headers served by Cloudflare |
 | `wrangler.jsonc` | Cloudflare Workers static-assets config |
 | `docs/` | CKA review, coverage matrix, and the verification harness (`docs/verification/README.md`) |
@@ -55,7 +57,7 @@ The app needs a kubeadm cluster you can `ssh` into. [`docs/lab-setup.md`](docs/l
 
 ## Mock exam workflow
 
-1. **Full exam → Prepare exam package.** Tick the box if your lab has `ssh` and `sudo` access to a control-plane node and a worker; this adds etcd, kubelet, scheduler, certificate and upgrade-planning tasks.
+1. **Mock exams → Set up a full mock → Prepare exam package.** Tick the box if your lab has `ssh` and `sudo` access to a control-plane node and a worker; this adds etcd, kubelet, scheduler, certificate and upgrade-planning tasks.
 2. Download the setup script and run it: `bash KEY-setup.sh LAB_CONTEXT ['ssh cp' 'ssh worker']`. Fault tasks write a `break.sh` into their task directory; run it only when you start that task.
 3. Start the 120-minute timer and work through the tasks.
 4. After submitting, download `KEY-check.sh`, run it from the same directory (`bash KEY-check.sh LAB_CONTEXT ['ssh cp' 'ssh worker']`), and paste its `RESULT_JSON` line into the review page. Outcomes marked `SKIP` are yours to grade by hand.

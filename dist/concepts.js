@@ -349,7 +349,7 @@ function paintConcepts() {
   });
 }
 
-const cNarrow = () => matchMedia('(max-width:1000px)').matches;
+const cNarrow = () => matchMedia('(max-width:1399px)').matches;
 function sideTabs() {
   return '<div class="tools sidetabs">' + [['detail', 'Part details'], ['flow', 'Follow a flow']].map(t => '<button id="ctab-' + t[0] + '" data-f="tab-' + t[0] + '" aria-pressed="' + (cTab === t[0]) + '" class="tab' + (cTab === t[0] ? ' sel' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('') + '</div>';
 }
