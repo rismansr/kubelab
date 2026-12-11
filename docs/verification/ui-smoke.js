@@ -112,8 +112,9 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   }
   await p.evaluate(() => { location.hash = 'commands'; }); await p.waitForSelector('.toc-lg li'); await p.evaluate(() => scrollTo(0, 0));
   await p.fill('#cq', 'etcdctl'); ok(await p.evaluate(() => document.querySelectorAll('.toc-lg li.l1').length >= 1 && document.querySelectorAll('.toc-lg li.l1').length < 5 && document.querySelectorAll('#cmds h3').length === document.querySelectorAll('.toc-lg li.l2').length), 'command search narrows the contents to matching domains and lessons');
-  await p.evaluate(() => scrollTo(0, 2000)); ok(await p.evaluate(() => Math.abs($('#cq').getBoundingClientRect().top - 8) < 2 || document.documentElement.scrollHeight <= innerHeight + 2000), 'command search box stays in view while scrolling');
-  await p.fill('#cq', ''); await p.evaluate(() => scrollTo(0, 0));
+  await p.fill('#cq', ''); await p.evaluate(() => scrollTo(0, 3000)); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => document.documentElement.scrollHeight > innerHeight + 3000 && Math.abs($('#cq').getBoundingClientRect().top - 8) < 2), 'command search box stays in view while scrolling the full list');
+  await p.evaluate(() => scrollTo(0, 0));
   await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { location.hash = 'yaml'; }); await p.waitForSelector('.toc-sm');
   ok(await p.evaluate(() => getComputedStyle($('.toc-lg')).display === 'none' && !$('.toc-sm').open && document.documentElement.scrollWidth <= innerWidth + 1), 'phone: contents collapse to one row with no sideways scroll');
   await p.click('.toc-sm summary'); await p.click('.toc-sm li >> nth=5'); await p.waitForTimeout(900);
