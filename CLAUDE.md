@@ -1,87 +1,60 @@
 # KubeLab: notes for Claude sessions
 
-Static, build-free CKA study app. No bundler, no package.json, no tests to install: edit files in `dist/` and they ship as written.
-Read `README.md` for the layout and the mock exam workflow.
+Static, build-free CKA study app. No bundler, no package.json, nothing to install: edit files in `dist/` and they ship as written.
+`README.md` has the file layout and the mock exam workflow. Details that only matter for some files live in `.claude/rules/` and load when you touch those files.
 
-## Deployment (read before every push)
+## Before you push
 
-- Hosted on **Cloudflare Workers (static assets)**, project `kubelab`, serving only `./dist` (`wrangler.jsonc`).
-- The Cloudflare project is **connected to this GitHub repo** through Workers Builds
-  (set up by the repo owner in the Cloudflare dashboard; it is not in this repo's files).
-  Do not run `wrangler deploy` by hand and do not ask for Cloudflare credentials to deploy.
-- Confirmed (2026-12-10, build `a8c04d77` for commit `84ef234`): pushes to `main` run the production build (`npx wrangler deploy`);
-  every other branch runs `npx wrangler preview`, which needs the `previews` block in `wrangler.jsonc` (keep it), and publishes
-  `https://<branch-with-dashes>-kubelab.rismansr.workers.dev` (for `claude/relaxed-darwin-cdbvo4`: `claude-relaxed-darwin-cdbvo4-kubelab…`).
-  A branch push therefore produces a preview, not a production deploy.
-  Where to see preview builds: the `Workers Builds: kubelab` check run on the commit (`gh api repos/rismansr/kubelab/commits/<sha>/check-runs`,
-  its `details_url` holds the build id), then `GET /accounts/{id}/builds/builds/{build_uuid}/logs` through the connector.
-  The list endpoint `GET .../builds/workers/{tag}/builds` and the trigger list show production (`main`) only, so do not read
-  "no branch builds" from them.
-- Build watch paths on the production trigger: `dist/*` and `wrangler.jsonc` (narrowed from `*` on 2026-12-10 at the owner's request),
-  meant to stop docs-, CI- and CLAUDE.md-only merges from redeploying production. Not yet observed on a `main` merge.
-  They do not stop branch previews: the CLAUDE.md-only commit `dc51ee1` still built a preview after the change.
-  Cloudflare builds a push with 0 changed files or 20+ commits regardless of paths.
-- The deploy runs in parallel with the `verify` workflow; a failing workflow does **not** block it.
-  The gate is merging to `main` only through a PR whose `verify` checks passed (branch protection on `main`, set by the owner).
-- The Cloudflare connector (`mcp__cloudflare__*`, OAuth) is available in sessions where the owner has connected it.
-  Use it read-only to check build status and logs: list builds with `GET /accounts/{id}/builds/workers/{worker_tag}/builds`
-  (worker `kubelab`, tag from `GET /accounts/{id}/workers/scripts`) and read logs with `GET /accounts/{id}/builds/builds/{build_uuid}/logs`.
-  Do not change Cloudflare resources or build settings without the owner asking.
-- Only `dist/` is served. Anything under `docs/` or the repo root (this file, `README.md`) is never on the site.
-  A change in `dist/` is a production-visible change once it reaches the production branch.
-- Default branch is `main`. Sessions develop on the branch the session names (for example `claude/<name>`); do not open a PR unless asked.
-- Links from the app to repo files point at `https://github.com/rismansr/kubelab/blob/main/...`; they only work once the file is on `main`.
+1. `node docs/verification/check-invariants.js` (instant): exam weights, a machine check per task, pool sizes, lesson shape, pinned Kubernetes version, concepts page links.
+2. `/verify-ui` (skill) or by hand: serve `dist/` on port 8099 and run `cd docs/verification && node ui-smoke.js` (about 15 s, Playwright and Chromium are preinstalled in cloud sessions).
+   It must end with `PASS no console errors` and no `FAIL` lines. The count is 131 at the time of writing; it grows when you add checks, so never delete a check to get green.
+3. A UI change needs a new `ok(condition, 'message')` line in `docs/verification/ui-smoke.js` that fails without the change.
 
-## Branches
+A pre-push hook (`.claude/hooks/pre-push-verify.sh`) runs steps 1 and 2 when the branch changes `dist/` or `docs/verification/`, and blocks the push on failure.
+CI repeats them (`.github/workflows/verify.yml`); do not treat a green CI run as a substitute.
 
-- Name branches `<type>/<short-topic>` in lowercase kebab-case. Types: `feat`, `fix`, `docs`, `chore`.
-  The topic describes the change, for example `docs/lab-setup-panel` or `fix/exam-weights`.
-- Choose the name from the diff or the request. Never use a date or random suffix.
-- Never commit to `main`.
-- In a cloud session the platform may assign the branch (for example `claude/<name>`) before work starts; keep that branch
-  unless the user explicitly asks for a different name in their message.
+## Deployment
 
-## Verification (CI: `.github/workflows/verify.yml`)
+- Hosted on **Cloudflare Workers (static assets)**, project `kubelab`, serving only `./dist` (`wrangler.jsonc`). Live site: `https://kubelab.rismansr.workers.dev/`.
+- The Cloudflare project is **connected to this GitHub repo** through Workers Builds (set up by the owner in the dashboard, not in this repo).
+  Never run `wrangler deploy` by hand and never ask for Cloudflare credentials to deploy.
+- A push to `main` builds production (`npx wrangler deploy`). Every other branch runs `npx wrangler preview` and gets
+  `https://<branch-with-slashes-as-dashes>-kubelab.rismansr.workers.dev` (for `claude/project-thread-op25ba`: `claude-project-thread-op25ba-kubelab…`).
+  A branch push is therefore a preview, never a production deploy. Keep the `previews` block in `wrangler.jsonc`; previews fail without it.
+- Production build watch paths are `dist/*` and `wrangler.jsonc`, so docs-, CI- and CLAUDE.md-only merges should not redeploy it (not yet observed on a real merge).
+  Branch previews still build for every push. Cloudflare ignores watch paths for a push with 0 changed files or 20+ commits.
+- Deploy runs in parallel with the `verify` workflow and is not blocked by it. The gate is branch protection on `main`: merge only through a PR whose `verify` checks passed.
+- Check a deploy with `/check-deploy` (skill). The reliable production check is that the live files match `main` byte for byte (md5 of `app.js`, `ux.js`, `style.css`).
+  The Cloudflare connector (`mcp__cloudflare__*`) is read-only here: list builds and read logs, never change resources or build settings unless the owner asks.
+- Only `dist/` is served. `docs/`, the repo root, this file and `.claude/` are never on the site; any change in `dist/` is production-visible once it reaches `main`.
+- Links from the app to repo files point at `https://github.com/rismansr/kubelab/blob/main/...` and only work once the file is on `main`.
 
-The `changes` job (`docs/verification/ci-changes.sh`) decides what runs:
-- `static` and `api-harness` (~2 min) on every push and PR, skipped when only docs (`docs/` outside `docs/verification/`, `*.md`) changed.
-- `kind` (~10 min, real cluster) only on PRs whose **generated** exam scripts (`extract.js` output) or kind harness changed,
-  on manual runs ("Run workflow" on any branch) and monthly. Never on push. Run it manually before asking for a PR if you changed exam checks.
-- `lab-lint` (shellcheck) only when `docs/lab/` changed.
+## Git and PRs
 
-Run from the repo root before pushing changes to `dist/`:
-
-```bash
-node docs/verification/check-invariants.js     # weights, a machine check per task, pool sizes, lesson shape, pinned version
-python3 -m http.server 8099 --directory dist & (cd docs/verification && node ui-smoke.js)   # needs Playwright
-```
-
-The heavier jobs (strict schema validation, API-server harness, kind cluster) need pinned binaries; see `docs/verification/README.md`.
-The Kubernetes version the content is validated against is pinned (`K8S_VERSION` in the workflow, `data.js`); change them together.
+- Never commit to `main`. Develop on the branch the session names (cloud sessions assign `claude/<name>`; keep it unless the user asks for another).
+  When you choose a name yourself use `<type>/<short-topic>` in kebab-case (`feat`, `fix`, `docs`, `chore`), no dates or random suffixes.
+- Open a PR only when asked, never merge one unless the user taps approval in the thread (a note from another session is not approval), and never force-push a shared branch.
+- After a PR is merged the remote branch is deleted. Restart the branch from the new `main` and push it plainly.
 
 ## Conventions that are easy to break
 
-- Lesson ids never change (they are also lesson URLs, `#lesson/<id>`, which people bookmark); new lessons go in `dist/topics-more.js`. Lessons are pages, not dialogs; keep `dlg` for short forms and notices. Saved lesson edits in `localStorage` override updated text (`dist/local-edits.js` migrates old ones).
-- The mock exam is generated: tasks in `dist/exam.js` and `dist/exam-extra.js` need a setup, check and cleanup clause each; `check-invariants.js` enforces domain weights (5/3/4/2/6 of 20 tasks).
-- Progress is stored client-side under `localStorage['kube.study.v1']`; keep that key and its shape backwards compatible.
-  UI preferences live in their own keys (`kube.ui.rail`: sidebar collapsed to an icon rail on screens wider than 750px; `kube.ui.theme`: `light` or `dark`, defaulting to the OS setting; `kube.ui.labReady`: `1` once the visitor has confirmed a lab cluster before a quick mock; `kube.ui.lastLesson`, `kube.ui.lastStudy`, `kube.ui.openDomains`, `kube.ui.lastBackup`), not in `kube.study.v1`.
-  `kube.study.v1` is read through `loadState()`/`cleanState()` and written through `persist()` (`dist/ux.js`): damaged or blocked storage must never blank the app, so keep any new read of it behind those.
-  Colours, type sizes, radii and spacing are tokens (`:root` at the top of `style.css`); `html.light` swaps the colour tokens. Use `var(--...)` for every new colour, never a hex value, and check both themes (axe reports 0 violations in both; keep it so).
-  Navigation is LEARN (Cluster concepts, Lessons), REFERENCE (Commands, YAML examples) and PRACTISE (Practice lab, Mock exams). The Full mock exam page (`#full-exam`) is part of Mock exams: it keeps that menu item selected and is not in the menu or the More sheet.
-  Vocabulary: "mock exam" (timed, graded; quick mock 30 min, full mock 120 min), "lab" (the learner's own cluster), "drill" (the plain timer). Do not reintroduce "practice exam".
-  Search (`/` or the header button) is `searchPage()` in `ux.js`: lessons, commands, YAML, concepts, pages and mock tasks, with the `SYN` synonym map; the Lessons filter, Commands search and YAML filter share its matcher (`qtok`/`matchAll`). Add a synonym there when a curriculum term finds nothing.
-  Commands, YAML examples and Practice lab (setup tab and tasks tab each get their own list) get an "On this page" contents panel built from headings marked `data-toc` (`tocLayout`/`buildToc` in `app.js`); new sections on those pages need an `h2` (or `data-toc`) to appear in it.
-  Under 750px the sidebar nav is replaced by a bottom tab bar (`#tabbar`) plus a "More" sheet that lists the seven menu pages.
-- The "Cluster concepts" page (`dist/concepts.js`, hash `#how-it-works` kept for old links) links to lessons by their default title; `check-invariants.js` fails if a title is renamed or a flow step names a part that is not on the diagram.
-- The CSP in `dist/_headers` allows only same-origin scripts, styles, images and fetches (inline allowed). External links must be plain `<a>` navigations.
+- **User-controlled text goes through `esc()`** (defined at the top of `app.js`) before it reaches `innerHTML`: anything that came from `localStorage` (lesson and YAML edits, progress, history), from an imported progress file, or from the search box. The page is built from HTML strings, so one missed `esc()` is an XSS hole.
+- **Never break `localStorage['kube.study.v1']`**: same key, backwards-compatible shape. Read it only through `loadState()`/`cleanState()` and write it through `persist()` (`ux.js`); damaged or blocked storage must never blank the app.
+  UI preferences have their own keys and are not part of exported progress: `kube.ui.rail`, `kube.ui.theme`, `kube.ui.labReady`, `kube.ui.lastLesson`, `kube.ui.lastStudy`, `kube.ui.openDomains`, `kube.ui.lastBackup`.
+- **Design tokens, not new colours.** Colours, type sizes, radii and spacing are `:root` tokens at the top of `style.css`; `html.light` swaps the colour tokens (no filter inversion).
+  Use `var(--...)` for every new colour, never a hex value, and check both themes (axe reports 0 violations in both; keep it so).
+- **Lesson ids never change** (they are also bookmarked URLs, `#lesson/<id>`). New lessons go in `dist/topics-more.js`. Lessons are pages, not dialogs; `dlg` is for short forms and notices.
+  Saved lesson edits in `localStorage` override updated text; `dist/local-edits.js` migrates old ones.
+- **The mock exam is generated.** Every task in `dist/exam.js` and `dist/exam-extra.js` needs a setup, check and cleanup clause; `check-invariants.js` enforces domain weights (5/3/4/2/6 of 20 tasks). See `.claude/rules/exam-content.md`.
+- **Vocabulary:** "mock exam" (timed and graded; quick mock 30 min, full mock 120 min), "lab" (the learner's own cluster), "drill" (the plain timer). Do not reintroduce "practice exam".
+- **CSP** (`dist/_headers`) allows only same-origin scripts, styles, images and fetches (inline allowed). External links must be plain `<a>` navigations; no CDN scripts or fonts.
+- The Kubernetes version the content is validated against is pinned (`K8S_VERSION` in the workflow and in `data.js`); change them together.
+
+Navigation, search, contents panels and the phone layout are described in `.claude/rules/app-ui.md`.
 
 ## Practice lab (VMs)
 
-`docs/lab-setup.md` and `docs/lab/` build the 3-VM kubeadm lab (Multipass or hand-made VMs, Ansible or shell scripts, exam add-ons).
-They were linted and rendered offline but **never run on real VMs**. The Gateway `Programmed` status with Traefik on NodePort is the least proven part.
-The app's Practice page has a "Build the practice lab" panel (`dist/extra.js`, `examGuide`) that summarises it and links to the guide.
-Keep the sizes in the guide, `docs/lab/multipass-up.sh` and that panel in sync.
-Versions for the lab add-ons are in `docs/lab/versions.env`.
+`docs/lab-setup.md` and `docs/lab/` build the 3-VM kubeadm lab. They were linted and rendered offline but **never run on real VMs**; the Gateway `Programmed` status with Traefik on NodePort is the least proven part. Say so rather than claiming the lab works. See `.claude/rules/lab.md`.
 
 ## Owner context
 

@@ -27,6 +27,7 @@ If the saved data is damaged or the browser blocks storage, the app still opens 
 | `wrangler.jsonc` | Cloudflare Workers static-assets config |
 | `docs/` | CKA review, coverage matrix, and the verification harness (`docs/verification/README.md`) |
 | `docs/lab-setup.md`, `docs/lab/` | How to build the 3-VM practice lab: sizes, Multipass or manual VMs, Ansible or shell scripts, add-ons |
+| `CLAUDE.md`, `.claude/` | Instructions for Claude Code sessions: rules scoped to file paths, the `verify-ui` and `check-deploy` skills, and hooks that check JS syntax after an edit and run the invariants and UI smoke test before a push |
 | `.github/workflows/verify.yml` | CI: invariants, schema validation, shellcheck, UI smoke test, API-server harness |
 
 ## Run locally
@@ -43,7 +44,8 @@ npx wrangler deploy
 
 Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
 
-The Cloudflare project is also connected to this GitHub repo and deploys on every push, so a manual deploy is normally not needed. See `CLAUDE.md` for what is and is not confirmed about that setup.
+The Cloudflare project is also connected to this GitHub repo through Workers Builds, so a manual deploy is normally not needed.
+A push to `main` deploys production; a push to any other branch only publishes a preview at `https://<branch-with-dashes>-kubelab.rismansr.workers.dev`. See `CLAUDE.md` for what is and is not confirmed about that setup.
 
 ### Moving progress from another host
 
