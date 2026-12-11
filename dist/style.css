@@ -38,7 +38,10 @@
 code{overflow-wrap:anywhere}
 .profile{border-top:1px solid #2c3441;margin-top:8px;padding:10px 0 0}.themebtn{margin-top:0;width:100%}
 .storenote{margin:12px 0 0;max-width:62ch}
-html.light{filter:invert(1) hue-rotate(180deg);background:#fff}
+/* Light theme: invert each top-level block, not <html>, so the top-layer dialog gets the same treatment in every engine and no part of the canvas is left uninverted. #ecf0f7 is #0c1017 after the filter. */
+html.light,html.light body{background:#ecf0f7}
+html.light body>:not(dialog):not(script),html.light dialog{filter:invert(1) hue-rotate(180deg)}
+html.light dialog::backdrop{background:#10151e99}
 html.light img,html.light video{filter:invert(1) hue-rotate(180deg)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @media(max-width:750px){header{height:auto;min-height:47px;padding:6px 14px;gap:8px}header>span{min-width:0;overflow-wrap:anywhere}header button{white-space:nowrap;flex:none}header kbd{display:none}.themebtn{display:flex}.profile{display:block;border-top:0;margin:0;padding:0}aside{flex-direction:row;flex-wrap:wrap;align-items:center}aside nav{flex:1 0 100%;order:3}}
@@ -49,3 +52,4 @@ html.light img,html.light video{filter:invert(1) hue-rotate(180deg)}
 .nb .what{max-width:62ch;color:#edf1f9}.nb .what strong{color:#fff}
 .callout{margin:12px 0;padding:10px 14px;border:1px solid #3a5a8c;border-left-width:4px;border-radius:8px;background:#16253d;max-width:78ch}.callout .tools{margin-top:10px}.callout a{color:#9cc2ff}
 .ready .gap.none{color:#9fb0c8}
+.nb .row{justify-content:flex-start}.nb .storenote{margin-top:16px}
