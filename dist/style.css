@@ -114,7 +114,7 @@ input[type=checkbox]{width:20px;height:20px}.check input{vertical-align:-4px;mar
 .how{padding-left:20px;color:var(--text-2)}.how li{margin:6px 0}
 .codebox{position:relative;margin:1em 0}.codebox pre{margin:0;padding-right:80px}.copybtn{position:absolute;top:8px;right:8px;min-height:28px;padding:3px 10px;font-size:var(--fs-xs);background:var(--surface-2)}
 .badge{display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border-radius:999px;border:1px solid var(--line-control);font-size:var(--fs-s);color:var(--text-2);background:var(--surface-2)}.badge.s1{color:var(--warn);border-color:var(--warn-line)}.badge.s2{color:var(--ok);border-color:var(--ok-line)}
-.labhint{font-size:var(--fs-s)}.statusrow{margin-top:20px}
+.labhint{font-size:var(--fs-s)}.labhint .quiet{margin-left:var(--sp-2)}.needtag{display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;border:1px dashed var(--line-control);font-size:var(--fs-s);color:var(--text-2)}.statusrow{margin-top:20px}
 .fold>summary{cursor:pointer;list-style-position:inside}.fold>summary h2{display:inline;margin:0}.fold[open]>summary{margin-bottom:var(--sp-3)}
 .linkish{min-height:28px;display:inline-flex;align-items:center}
 .ysearch .wide,#q,#cq{min-height:44px}
