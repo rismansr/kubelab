@@ -362,7 +362,7 @@ function cRestore(key) {
   if (!el || el.disabled) el = $('#cside .stepctl button:not([disabled])');
   if (el) el.focus({ preventScroll: true });
 }
-function refreshSide() { const k = cKeep(); $('#cside').innerHTML = sidePanel(); $('#cside').scrollTop = 0; paintConcepts(); cRestore(k); }
+function refreshSide() { const k = cKeep(); $('#cside').innerHTML = sidePanel(); addCopy($('#cside')); $('#cside').scrollTop = 0; paintConcepts(); cRestore(k); }
 function setTab(t) { cTab = t; if (t === 'detail') cStep = -1; refreshSide(); }
 function pickConcept(id) {
   cSel = id; cStep = -1; cTab = 'detail'; refreshSide();

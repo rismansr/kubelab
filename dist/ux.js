@@ -144,7 +144,6 @@ function searchPage(){
   modal('<h2 class="sr">Search KubeLab</h2><input id="gq" type="search" role="combobox" aria-expanded="true" aria-controls="gres" aria-autocomplete="list" aria-label="Search lessons, commands, YAML and concepts" placeholder="Search lessons, commands, YAML…" autocomplete="off" oninput="runSearch(this.value)" onkeydown="searchKey(event)"><div id="gres" role="listbox" aria-label="Results"></div><p class="sub shint">Try <code>etcd backup</code>, <code>kubectl drain</code>, <code>pvc</code> or <code>nodeport</code>. Arrow keys move, Enter opens, Esc closes.</p><div id="sstat" class="sr" role="status"></div>');
   $('#gq').focus();
 }
-dlg.addEventListener('close',()=>dlg.classList.remove('search'));
 
 // ---- Back-up reminder on Overview (audit O4)
 function backupNudge(){
