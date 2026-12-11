@@ -227,6 +227,15 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   ok(await bad.evaluate(() => /could not be read/.test($('#banner').textContent) && !!$('#nav button') && localStorage.getItem('kube.study.v1.bak') === '{not json'), 'damaged saved data: the app starts, keeps a copy and says so'); await bad.close();
   const blocked = await ctx.newPage(); await blocked.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }); }); await blocked.goto(BASE + '/#overview'); await blocked.waitForSelector('h1');
   ok(await blocked.evaluate(() => !!$('#nav button') && !!$('#app h1')), 'blocked storage: the app still opens'); await blocked.evaluate(() => { state.levels['0-0'] = 1; save(); }); ok(/cannot be saved/.test(await blocked.textContent('#banner')), 'blocked storage: saving says progress cannot be kept'); await blocked.close();
+  // an expired quick mock can be ended, and its time-up notice does not return on reload
+  await p.evaluate(() => { localStorage.clear(); }); await p.goto(BASE + '/#exams'); await p.waitForSelector('h1');
+  await p.evaluate(() => { state.sim = { ids: ['0-0', '1-0', '2-0', '3-0', '4-0'], duration: 30, end: Date.now() - 3 * 3600e3, checks: { '0-0': true } }; save(); });
+  await p.reload(); await p.waitForSelector('.simbar'); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => !$('#banner').textContent && /TIME IS UP/.test($('.simbar').textContent) && !!$('.simbar .tools button') && /Time is up/.test($('#simclock').textContent)), 'expired quick mock: no time-up banner on reload, the page offers Finish and Discard at the top');
+  await p.evaluate(() => { location.hash = 'overview'; }); await p.waitForSelector('.nb');
+  ok(await p.evaluate(() => /has ended/.test($('.nb h1').textContent) && /Save or discard/.test($('#nextbtn').textContent)), 'expired quick mock: Overview says it has ended');
+  await p.evaluate(() => { location.hash = 'exams'; }); await p.waitForSelector('.simbar'); await p.click('.simbar button:has-text("Discard attempt")'); await p.click('dialog button:has-text("Discard attempt")');
+  await p.waitForSelector('.startgrid'); ok(await p.evaluate(() => !state.sim && !state.history.length && !JSON.parse(localStorage['kube.study.v1']).sim && $('#chipsim').hidden), 'discarding an expired quick mock removes it without adding history, and the chip goes');
   // light theme: tokens, not a filter
   await p.evaluate(() => { document.documentElement.classList.add('light'); location.hash = 'overview'; render(); });
   ok(await p.evaluate(() => getComputedStyle($('header')).backgroundColor === 'rgb(243, 245, 250)' && getComputedStyle($('.primary')).filter === 'none' && getComputedStyle(document.body).filter === 'none'), 'light theme uses its own colours (no filter inversion), header has a background'); await p.evaluate(() => document.documentElement.classList.remove('light'));
