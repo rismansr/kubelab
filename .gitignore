@@ -7,3 +7,6 @@ node_modules/
 docs/lab/ansible/inventory.ini
 docs/lab/kubeconfig-lab
 .ansible/
+
+# Claude Code personal overrides
+.claude/settings.local.json
