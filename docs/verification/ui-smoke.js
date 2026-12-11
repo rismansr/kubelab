@@ -269,11 +269,14 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   ok(await p.evaluate(() => dlg.open && /cannot be undone/.test($('#inside').textContent) && document.activeElement.textContent === 'Cancel' && !!$('#resetbk') && !!$('#resetgo')), 'reset: asks first, says it cannot be undone, offers a backup, and focuses Cancel');
   await p.click('#inside button:has-text("Cancel")'); ok(await p.evaluate(() => !dlg.open && !!localStorage['kube.study.v1'] && localStorage['kube.ui.labReady'] === '1'), 'reset: Cancel leaves everything as it was');
   await p.click('.backup .dangerlink'); const [dl3] = await Promise.all([p.waitForEvent('download'), p.click('#resetbk')]);
-  ok(await p.evaluate(() => $('#resetbk').disabled && +localStorage['kube.ui.lastBackup'] > 0), 'reset: "Export a backup first" downloads the file from the dialog');
+  ok(await p.evaluate(() => !$('#resetbk').disabled && document.activeElement === $('#resetbk') && +localStorage['kube.ui.lastBackup'] > 0), 'reset: "Export a backup first" downloads the file from the dialog and keeps focus on the button');
   await Promise.all([p.waitForNavigation(), p.click('#resetgo')]); await p.waitForSelector('#inside h2');
   ok(await p.evaluate(() => /All data erased/.test($('#inside h2').textContent)), 'reset: confirms once the page has reloaded');
   ok(await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('kube.')).length === 0 && localStorage['other.app'] === 'keep' && !document.body.classList.contains('rail') && !state.history.length && !Object.keys(state.levels).length && !labReady() && /Start with/.test($('.nb h1').textContent)), 'reset: every kube.* key is gone, other keys stay, and Overview is back to the first-visit state');
   await p.click('#inside button'); ok(await p.evaluate(() => !dlg.open && !sessionStorage.getItem('kube.reset')), 'reset: the notice shows once');
+  const blk = await ctx.newPage(); await blk.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }); }); await blk.goto(BASE + '/#overview'); await blk.waitForSelector('h1');
+  await blk.evaluate(() => { window.__marker = 1; resetAll(); });
+  ok(await blk.evaluate(() => window.__marker === 1 && /Nothing to erase/.test($('#inside').textContent)), 'reset: with blocked storage it says there is nothing to erase and does not reload'); await blk.close();
   // a second tab with old data in memory must not write it back
   const t2 = await ctx.newPage(); await t2.goto(BASE + '/#overview'); await t2.waitForSelector('h1'); await t2.evaluate(() => { state.levels = { '0-0': 2 }; save(); });
   await p.bringToFront(); await p.evaluate(() => { localStorage.removeItem('kube.study.v1'); }); await t2.waitForNavigation({ timeout: 5000 }).catch(() => {}); await t2.waitForSelector('h1');

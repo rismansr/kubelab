@@ -47,7 +47,7 @@ function exportProgress(){
 }
 function resetAsk(){
   const live=state.sim?'your running quick mock':state.exam&&state.exam.phase==='active'?'your running full exam':state.timer.end?'your running drill timer':'';
-  modal('<h2>Erase all KubeLab data?</h2><p>This permanently deletes everything KubeLab keeps in this browser: your lesson progress, edited lessons and YAML, exam history'+(live?', '+live:'')+', and your settings (theme, sidebar, cluster ready). KubeLab then starts as if you had never opened it. <strong>This cannot be undone.</strong></p><p class="sub">A backup file holds progress, edits and exam history, but not your settings or a running timer.</p><p><button id="resetbk" onclick="exportProgress();this.textContent=\'Backup downloaded\';this.disabled=true">Export a backup first</button></p><button autofocus onclick="dlg.close()">Cancel</button> <button class="danger" id="resetgo" onclick="resetAll()">Erase everything</button>');
+  modal('<h2>Erase all KubeLab data?</h2><p>This permanently deletes everything KubeLab keeps in this browser: your lesson progress, edited lessons and YAML, exam history'+(live?', '+live:'')+', and your settings (theme, sidebar, cluster ready). KubeLab then starts as if you had never opened it. <strong>This cannot be undone.</strong></p><p class="sub">A backup file holds progress, edits and exam history, but not your settings or a running timer.</p><p><button id="resetbk" onclick="exportProgress();this.textContent=\'Backup downloaded. Export again\'">Export a backup first</button></p><button autofocus onclick="dlg.close()">Cancel</button> <button class="danger" id="resetgo" onclick="resetAll()">Erase everything</button>');
 }
 function importProgress(input){
   const f=input.files[0];input.value='';if(!f)return;

@@ -33,6 +33,7 @@ function persist(state){
 // ---- Reset all data: every key this app owns starts with "kube." (kube.study.v1, its .bak copy, kube.ui.*)
 function ownKeys(){const ks=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('kube.')===0)ks.push(k)}}catch(e){}return ks}
 function resetAll(){
+  try{localStorage.length}catch(e){notice('Nothing to erase','Your browser blocks site storage for KubeLab, so no data was saved and there is nothing to erase.');return}
   store.resetting=true;                      // nothing may write the old state back while we leave
   let failed=false;
   try{ownKeys().forEach(k=>localStorage.removeItem(k))}catch(e){failed=true}
