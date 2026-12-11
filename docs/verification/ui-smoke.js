@@ -163,6 +163,73 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.click('#tabbar button:has-text("More")');
   ok(await p.evaluate(() => [...inside.querySelectorAll('button.quick')].length === 7 && document.documentElement.scrollWidth <= innerWidth), 'phone: the More sheet lists all 7 sections without horizontal scroll');
   await p.click('#inside button.quick:has-text("Mock exams")'); ok((await p.textContent('#crumb')) === 'Mock exams', 'phone: a section picked from More opens');
+  // --- learner-journey audit fixes
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.evaluate(() => { localStorage.clear(); location.hash = 'overview'; }); await p.reload(); await p.waitForSelector('h1');
+  await p.keyboard.press('Tab'); ok(await p.evaluate(() => document.activeElement.classList.contains('skip')), 'skip link is the first tab stop');
+  await p.keyboard.press('Enter'); ok(await p.evaluate(() => document.activeElement === $('#app h1') && location.hash === '#overview'), 'skip link moves focus to the page heading without changing the route');
+  await p.click('#nav button[data-n="1"]'); ok(await p.evaluate(() => document.activeElement === $('#app h1') && $('#nav button.on').textContent === 'Lessons'), 'choosing a menu item moves focus to the new page heading');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#nav .nlabel')].map(e => e.textContent).join() === 'LEARN,REFERENCE,PRACTISE' && document.querySelectorAll('#nav button').length === 7), 'menu groups: Overview, Learn, Reference, Practise (7 items, no separate Full exam)');
+  await p.evaluate(() => { location.hash = 'full-exam'; }); await p.waitForSelector('#hasnodes');
+  ok(await p.evaluate(() => $('#nav button.on').textContent === 'Mock exams' && $('.back') && $('#hasnodes').getBoundingClientRect().width >= 24), 'Full exam is part of Mock exams: menu item stays selected, back link, large node-access control');
+  // global search: finds by synonym, by command, by YAML; keyboard operable
+  await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press('/'); await p.waitForSelector('#gq');
+  await p.fill('#gq', 'etcd backup'); ok(await p.evaluate(() => /etcd snapshots/i.test($('#gres [role=option]').textContent) && $('#gq').getAttribute('role') === 'combobox'), 'search: "etcd backup" finds the etcd snapshots lesson (synonym), combobox semantics');
+  await p.keyboard.press('ArrowDown'); ok(await p.evaluate(() => $('#gq').getAttribute('aria-activedescendant') === 'so0' && $('#so0').getAttribute('aria-selected') === 'true'), 'search: arrow keys move the active result');
+  await p.keyboard.press('Enter'); await p.waitForFunction(() => lesson && /snapshot/i.test(data(topics.find(t => t.id === lesson))[0])); ok(!(await p.evaluate(() => dlg.open)), 'search: Enter opens the lesson and closes the dialog');
+  await p.keyboard.press('/'); await p.fill('#gq', 'pvc'); ok(await p.evaluate(() => [...document.querySelectorAll('#gres [role=group]')].some(g => g.getAttribute('aria-label') === 'YAML examples')), 'search: results are grouped (pvc reaches the YAML example)');
+  await p.fill('#gq', 'zzzzqqq'); ok(await p.evaluate(() => /No results/.test($('#gres').textContent)), 'search: empty state says so'); await p.keyboard.press('Escape');
+  // lessons list: progress, multi-open, specific empty states
+  await p.evaluate(() => { state.levels = { '0-0': 2, '0-1': 1 }; openDom.clear(); location.hash = 'topics'; }); await p.waitForSelector('.domain > button');
+  ok(await p.evaluate(() => /1\/14 mastered/.test($('.domain').textContent)), 'lessons: each domain shows how many lessons are mastered');
+  await p.click('.domain > button[data-g] >> nth=0'); await p.click('.domain > button[data-g] >> nth=1');
+  ok(await p.evaluate(() => document.querySelectorAll('.domain > button[aria-expanded=true]').length === 2 && document.querySelector('.item').getBoundingClientRect().height >= 44), 'lessons: several domains stay open, rows are at least 44px');
+  await p.selectOption('#mapfilter', '2'); await p.evaluate(() => { state.levels = {}; refreshMap(); });
+  ok(await p.evaluate(() => /No mastered lessons yet/.test($('#map').textContent) && !!$('#map button')), 'lessons: an empty filter says why and offers a way out');
+  await p.click('#map button'); await p.fill('#q', 'zzzz'); ok(await p.evaluate(() => /No lessons match/.test($('#map').textContent)), 'lessons: an empty search has its own message');
+  await p.fill('#q', 'pvc'); ok(await p.evaluate(() => document.querySelectorAll('#map .item').length > 0), 'lessons filter understands synonyms (pvc)');
+  // copy buttons, YAML filter, practice tabs
+  await p.evaluate(() => { location.hash = 'lesson/0-0'; }); await p.waitForSelector('.codebox .copybtn');
+  ok(await p.evaluate(() => document.querySelectorAll('.lesson .codebox .copybtn').length === 2 && /Hands-on task/.test($('.lesson').textContent) && !!$('.lesson .labhint a[href="#practice"]')), 'lesson: copy button on each code block and a link to the lab setup');
+  ok(await p.evaluate(() => !$('.lesson .tools select') && !!$('.lesson .badge') && !!$('#masterbtn')), 'lesson: mastery is set in one place, the top shows a status badge');
+  await p.evaluate(() => { location.hash = 'yaml'; }); await p.waitForSelector('#yq'); await p.fill('#yq', 'autoscal');
+  ok(await p.evaluate(() => [...document.querySelectorAll('[data-y]')].filter(s => !s.hidden).length === 1 && document.querySelectorAll('.toc-lg li.l1').length === 1), 'yaml: filter narrows the examples and the contents list');
+  await p.evaluate(() => { location.hash = 'practice'; }); await p.waitForSelector('#ptab-setup');
+  ok(await p.evaluate(() => $('#ptab-setup').getAttribute('aria-pressed') === 'true' && /Build the practice lab/.test($('#app').textContent)), 'practice lab opens on the setup tab');
+  await p.click('#ptab-tasks'); ok(await p.evaluate(() => document.querySelectorAll('.toc-lg li.l1').length === 5 && !/Build the practice lab/.test($('#app').textContent)), 'practice lab: tasks tab lists the five domains');
+  // running exam is visible everywhere; Overview switches to "in progress"; drill timer chip
+  await p.evaluate(() => { location.hash = 'exams'; }); await p.waitForSelector('text=Start quick mock'); await p.evaluate(() => { startSim(30); });
+  await p.waitForSelector('.simbar'); ok(await p.evaluate(() => getComputedStyle($('.simbar')).position === 'sticky' && !/Build the practice lab/.test($('#app').textContent) && !$('#chipsim') .offsetParent), 'running mock: sticky clock on its page, intro hidden, no chip on its own page');
+  await p.evaluate(() => { location.hash = 'topics'; }); await p.waitForFunction(() => !$('#chipsim').hidden);
+  ok(await p.evaluate(() => /Quick mock · \d\d:\d\d left/.test($('#chipsim').textContent) && $('#chipsim').getAttribute('href') === '#exams'), 'running mock: a header chip shows time left on every other page');
+  await p.evaluate(() => { location.hash = 'overview'; }); await p.waitForSelector('[data-clock=sim]');
+  ok(await p.evaluate(() => /MOCK EXAM IN PROGRESS/.test($('.nb').textContent) && /\d\d:\d\d/.test($('.nb h1').textContent)), 'overview switches to "mock exam in progress" with the clock');
+  await p.evaluate(() => { state.sim = null; save(); state.timer = { min: 25, left: 1500, end: Date.now() + 600000 }; location.hash = 'commands'; }); await p.waitForFunction(() => !$('#chiptimer').hidden);
+  ok(await p.evaluate(() => /^Drill · \d\d:\d\d$/.test($('#chiptimer').textContent)), 'drill timer: a chip shows it on other pages'); await p.evaluate(() => { state.timer = { min: 25, left: 1500, end: 0 }; save(); });
+  // returning learner: resume the last lesson, recency, stale-mock nudge, backup reminder, date format
+  await p.evaluate(() => { state.levels = { '0-0': 2, '0-3': 1, '2-1': 1 }; state.history = [{ date: new Date(Date.now() - 10 * 864e5).toISOString(), duration: 120, count: 11, total: 20, score: 58, results: [], breakdown: [25, 15, 20, 10, 30].map((m, i) => ({ passed: [4, 2, 3, 2, 2][i], total: [5, 3, 4, 2, 6][i], points: m * [4, 2, 3, 2, 2][i] / [5, 3, 4, 2, 6][i] })) }]; save(); localStorage['kube.ui.lastLesson'] = '2-1'; localStorage['kube.ui.lastStudy'] = String(Date.now() - 3 * 864e5); location.hash = 'overview'; render(); });
+  ok(await p.evaluate(() => /10 days ago/.test($('.nb .ey').textContent) && /\d{1,2} \w{3} 2026/.test($('.nb .ey').textContent) && /10 days since/.test($('.nb p').textContent)), 'overview: last mock shows its date as "8 Dec 2026", its age, and a nudge after 7 days');
+  ok(await p.evaluate(() => !!$('.backupnudge') && /only in this browser/.test($('.backupnudge').textContent)), 'overview: reminds you to back up when progress exists and nothing was exported');
+  const [dl2] = await Promise.all([p.waitForEvent('download'), p.click('.backupnudge button')]); ok(await p.evaluate(() => !$('.backupnudge') && +localStorage['kube.ui.lastBackup'] > 0), 'backing up records the time outside kube.study.v1 and clears the reminder');
+  await p.evaluate(() => { state.history = []; save(); render(); location.hash = 'overview'; });
+  await p.evaluate(() => { state.levels = { '0-0': 2, '2-1': 1 }; render(); }); ok(await p.evaluate(() => /Continue:/.test($('#nextbtn').textContent) && $('#nextbtn').getAttribute('onclick').includes('2-1')), 'overview: Continue resumes the lesson you opened last');
+  await p.evaluate(() => { location.hash = 'exams'; }); await p.waitForSelector('.startgrid');
+  ok(await p.evaluate(() => document.querySelectorAll('.startcard').length === 2 && /30 minutes · 5 tasks/.test($('.startcard').textContent) && /120 minutes · 20 tasks/.test(document.querySelectorAll('.startcard')[1].textContent)), 'mock exams: two start cards, each with duration and task count');
+  // cluster concepts: names start with the visible text; phone gets a parts list instead of a clipped diagram
+  await p.evaluate(() => { location.hash = 'how-it-works'; }); await p.waitForSelector('.cdiagram');
+  ok(await p.evaluate(() => [...document.querySelectorAll('.cdiagram .cn')].every(g => { const v = [...g.querySelectorAll('tspan')].map(t => t.textContent).join(' '); return g.getAttribute('aria-label').startsWith(v); })), 'concepts: every diagram part is named with its visible text first');
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => getComputedStyle($('.cscroll')).display === 'none' && getComputedStyle($('.cparts')).display === 'block' && document.querySelectorAll('.cparts .partbtn').length === 12), 'concepts: phone shows the parts as a list instead of a clipped diagram');
+  await p.click('.cparts [data-c="etcd"]'); ok(await p.evaluate(() => $('.cparts [data-c="etcd"]').getAttribute('aria-pressed') === 'true' && $('#cdetail h2').textContent === 'etcd'), 'concepts: the parts list opens the same part card');
+  await p.setViewportSize({ width: 1366, height: 768 });
+  // storage failures never blank the app
+  const bad = await ctx.newPage(); await bad.addInitScript(() => { localStorage.setItem('kube.study.v1', '{not json'); }); await bad.goto(BASE + '/#overview'); await bad.waitForSelector('h1');
+  ok(await bad.evaluate(() => /could not be read/.test($('#banner').textContent) && !!$('#nav button') && localStorage.getItem('kube.study.v1.bak') === '{not json'), 'damaged saved data: the app starts, keeps a copy and says so'); await bad.close();
+  const blocked = await ctx.newPage(); await blocked.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }); }); await blocked.goto(BASE + '/#overview'); await blocked.waitForSelector('h1');
+  ok(await blocked.evaluate(() => !!$('#nav button') && !!$('#app h1')), 'blocked storage: the app still opens'); await blocked.evaluate(() => { state.levels['0-0'] = 1; save(); }); ok(/cannot be saved/.test(await blocked.textContent('#banner')), 'blocked storage: saving says progress cannot be kept'); await blocked.close();
+  // light theme: tokens, not a filter
+  await p.evaluate(() => { document.documentElement.classList.add('light'); location.hash = 'overview'; render(); });
+  ok(await p.evaluate(() => getComputedStyle($('header')).backgroundColor === 'rgb(243, 245, 250)' && getComputedStyle($('.primary')).filter === 'none' && getComputedStyle(document.body).filter === 'none'), 'light theme uses its own colours (no filter inversion), header has a background'); await p.evaluate(() => document.documentElement.classList.remove('light'));
   ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
 })();

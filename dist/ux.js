@@ -105,12 +105,13 @@ function buildIndex(){
 function runSearch(q){
   const tk=qtok(q),box=document.getElementById('gres'),inp=document.getElementById('gq');sAct=-1;sHits=[];
   if(!tk.length){box.innerHTML='';inp.removeAttribute('aria-activedescendant');return}
-  const I=sIdx,pick=(arr,cap,f)=>arr.map(e=>[f(e),e]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,cap).map(x=>x[1]),
+  const phrase=tk.join(' '),I=sIdx,pick=(arr,cap,f)=>arr.map(e=>[f(e),e]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,cap).map(x=>x[1]),
+    rank=e=>{let s=0;if(matchAll(tk,e.h)){s+=10;if(e.h.includes(phrase))s+=10}else if(tk.some(t=>alts(t).some(a=>e.h.includes(a))))s+=1;if(e.b&&matchAll(tk,e.h+' '+e.b)){s+=1;const b=e.b.replace(/[-_]/g,' ');if(b.includes(phrase))s+=3+Math.min(4,b.split(phrase).length-1)}return s>=10||(e.b&&s>=1&&matchAll(tk,e.h+' '+e.b))?s:0},
     groups=[
-      ['Lessons',pick(I.lessons,6,e=>matchAll(tk,e.h)?3:matchAll(tk,e.h+' '+e.b)?1:0)],
+      ['Lessons',pick(I.lessons,6,rank)],
       ['Commands',pick(I.cmds,6,e=>matchAll(tk,e.h)?1:0)],
-      ['YAML examples',pick(I.yaml,4,e=>matchAll(tk,e.h)?3:matchAll(tk,e.h+' '+e.b)?1:0)],
-      ['Cluster concepts',pick(I.cons,4,e=>matchAll(tk,e.h)?3:matchAll(tk,e.h+' '+e.b)?1:0)],
+      ['YAML examples',pick(I.yaml,4,rank)],
+      ['Cluster concepts',pick(I.cons,4,rank)],
       ['Pages',pick(I.pg,3,e=>matchAll(tk,e.h)?1:0)],
       ['Mock exam tasks',pick(I.tasks,3,e=>matchAll(tk,e.h)?1:0)]
     ].filter(g=>g[1].length);
@@ -128,6 +129,7 @@ function searchKey(e){
   if(e.key==='ArrowDown'){e.preventDefault();searchMove(1)}
   else if(e.key==='ArrowUp'){e.preventDefault();searchMove(sAct<0?0:-1)}
   else if(e.key==='Enter'){e.preventDefault();if(sHits.length)openHit(sAct>=0?sAct:0)}
+  else if(e.key==='Escape'){e.preventDefault();dlg.close()}
 }
 function openHit(i){
   const h=sHits[i];if(!h)return;dlg.close();

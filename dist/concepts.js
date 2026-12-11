@@ -312,7 +312,7 @@ function conceptDiagram() {
     const lines = label.split('\n'), click = concepts[id], vis = lines.join(' ').trim(), aname = click ? (vis === concepts[id].name ? vis : vis + ', ' + concepts[id].name) : '';
     return '<g class="' + (click ? 'cn ' : 'cbox ') + cls + '" data-c="' + id + '"' + (click ? ' role="button" tabindex="0" aria-label="' + esc(aname) + '" onclick="pickConcept(\'' + id + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();pickConcept(\'' + id + '\')}"' : '') + '>' +
       '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (cls === 'podbox' ? 14 : 7) + '"/>' +
-      lines.map((l, i) => '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 6 + (i - (lines.length - 1) / 2) * 19) + '" text-anchor="middle">' + esc(l) + '</text>').join('') + '</g>';
+      '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 6 - (lines.length - 1) * 9.5) + '" text-anchor="middle">' + lines.map((l, i) => '<tspan x="' + (x + w / 2) + '" dy="' + (i ? 19 : 0) + '">' + esc(l) + '</tspan>').join(' ') + '</text></g>';
   };
   const arrow = (x1, y1, x2, y2, cls = '') => '<line class="carrow ' + cls + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" marker-end="url(#carr)"/>';
   const worker = (ox, n, pods) => '<rect class="zone" x="' + ox + '" y="258" width="365" height="196" rx="10"/><text class="zlabel" x="' + (ox + 16) + '" y="282">WORKER NODE ' + n + '</text>' +
@@ -393,7 +393,7 @@ function partsList() {
 }
 function conceptsPage() {
   const all = conceptParts.concat(conceptObjects);
-  return '<p class="sub lead">Each part of Kubernetes in a few sentences, compared with everyday life and with tools you already use. Select a part of the diagram to read about it, or open <b>Follow a flow</b> to watch the parts work together.</p>' +
+  return '<p class="sub lead">Each part of Kubernetes in a few sentences, compared with everyday life and with tools you already use. Select a part of the cluster to read about it, or open <b>Follow a flow</b> to watch the parts work together.</p>' +
     '<div class="cgrid"><section class="panel"><h2>The cluster</h2><div class="cscroll">' + conceptDiagram() + '</div>' + partsList() +
     '<div class="legend"><span><i class="lg proc"></i>Process or service</span><span><i class="lg podl"></i>Pod</span><span><i class="lg arr"></i>Talks to the API server (dashed: kube-proxy)</span></div>' +
     '<p class="keyidea"><b>Key idea:</b> every arrow ends at the API server. The other components do not call each other: each one watches the API server for the objects it cares about and writes back what it did. (The API server does call the kubelet for <code>kubectl logs</code> and <code>exec</code>.)</p></section>' +
