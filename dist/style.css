@@ -148,3 +148,5 @@ dialog.search{width:min(680px,94vw);margin:10vh auto auto;padding:20px}dialog.se
 #gq{width:100%;font-size:var(--fs-m);padding:12px 14px;margin-top:20px}#gres{margin-top:var(--sp-3);max-height:52vh;overflow:auto}.shint{margin:var(--sp-3) 0 0}
 .sgrp{font:600 var(--fs-xs) var(--mono);letter-spacing:1.3px;color:var(--text-3);padding:10px 10px 4px}
 .sopt{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3);min-height:44px;padding:8px 10px;border-radius:var(--r-s);cursor:pointer}.sopt:hover,.sopt[aria-selected=true]{background:var(--accent-bg)}.sopt .st{min-width:0;overflow-wrap:anywhere}.sopt .ss{color:var(--text-3);font-size:var(--fs-xs);text-align:right;flex:none;max-width:45%}.sempty{color:var(--text-2);padding:var(--sp-3) 10px}
+
+.expired{margin:6px 0 10px;color:var(--warn)}
