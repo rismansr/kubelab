@@ -23,9 +23,14 @@ ok(o.domains.flatMap(d => d[4]).every(t => t.length === 8 && t.every(x => typeof
 ok(o.yamlNames.length === o.manifests.length && o.yamlNames.length === o.yamlNotes.length, 'manifests, names and notes line up');
 ok(/^1\.\d+\.\d+$/.test(o.targetVersion), 'validated Kubernetes version is pinned: ' + o.targetVersion);
 const titles = new Set(o.domains.flatMap(d => d[4].map(t => t[0]))), cIds = [...o.conceptParts, ...o.conceptObjects];
-const cFields = ['name', 'kind', 'what', 'life', 'yours', 'breaks', 'lessons'];
+const cFields = ['name', 'kind', 'what', 'life', 'it', 'breaks', 'lessons'];
 ok(new Set(cIds).size === cIds.length && cIds.length === Object.keys(o.concepts).length && cIds.every(id => o.concepts[id]), 'every concept is listed once as a diagram part or an object');
 ok(cIds.every(id => cFields.every(f => o.concepts[id][f] && o.concepts[id][f].length)), 'every concept has what, analogies, where it breaks and lessons');
+// Analogies must work for any learner: a cloud vendor named in one must be paired with the other two, and nothing may address one reader's own tools.
+const aText = id => ['life', 'it', 'breaks'].flatMap(f => [].concat(o.concepts[id][f])).join(' ');
+const vendorSkew = cIds.filter(id => { const t = aText(id), n = [/\bAWS\b|\bAmazon\b/, /\bAzure\b/, /\bGCP\b|\bGoogle\b|\bgcloud\b/].filter(r => r.test(t)).length; return n === 1 || n === 2; });
+ok(vendorSkew.length === 0, 'cloud examples in the concept analogies name AWS, Azure and Google Cloud together' + (vendorSkew.length ? ': ' + vendorSkew.join(', ') : ''));
+ok(cIds.every(id => !/your stack|\.NET|Azure DevOps|Grafana/i.test(aText(id))), 'concept analogies are not tied to one team\'s stack');
 const badLinks = cIds.flatMap(id => o.concepts[id].lessons.filter(t => !titles.has(t)).map(t => id + ': ' + t));
 ok(badLinks.length === 0, 'concept lesson links name existing lessons' + (badLinks.length ? ': ' + badLinks.join('; ') : ''));
 const badSteps = o.conceptFlows.flatMap(f => f.steps.flatMap(s => s[0].filter(id => id !== 'users' && !o.conceptParts.includes(id))));
