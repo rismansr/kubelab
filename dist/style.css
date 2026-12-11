@@ -59,3 +59,8 @@ html.light img,html.light video{filter:invert(1) hue-rotate(180deg)}
 #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:#a3b0c3;font-size:12px;padding:6px 2px;min-height:48px;border-radius:8px}
 #tabbar button.on{color:#9cc2ff;background:#1a2230}#tabbar svg{display:block;width:22px;height:22px}
 article{padding-bottom:84px}}
+/* Lesson page (#lesson/<id>): readable line length, small section headings, previous/next cards */
+.lesson{max-width:880px}.lesson .ey a{color:#8eb8ff}.lesson h1{font-size:clamp(26px,2.6vw,38px);letter-spacing:-1px}.lesson h1:focus:not(:focus-visible){outline:none}
+.lesson>.tools{margin:0 0 17px}.lesson .panel h2{font-size:15px;margin:20px 0 6px}.lesson .panel h2:first-child{margin-top:0}.lesson .panel p{color:#c9d4e4;max-width:75ch}
+.pager{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pager a{display:block;text-decoration:none;color:#e9eef8;background:#141b25;border:1px solid #2b3442;border-radius:10px;padding:12px 15px}.pager a:hover{background:#1b2533}.pager a small{display:block;color:#8eb8ff;font-size:12px}.pager .next{text-align:right;grid-column:2}
+@media(max-width:650px){.pager{grid-template-columns:1fr}.pager .next{grid-column:auto;text-align:left}}

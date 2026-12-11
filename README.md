@@ -18,7 +18,7 @@ UI preference in `kube.ui.rail`; it is not part of the exported progress.
 | `dist/data.js`, `dist/extra.js` | Domains, lessons, YAML manifests, exam guide |
 | `dist/exam.js`, `dist/exam-extra.js` | Full mock exam: task pool, setup-script, check-script and cleanup generators, weighted scoring |
 | `dist/topics-more.js` | Lessons appended after the originals (ids never change) |
-| `dist/concepts.js` | "How it works" page: clickable cluster diagram, step-through flows, and analogies (everyday life, Azure/.NET/Ansible) for each part |
+| `dist/concepts.js` | "Cluster concepts" page (`#how-it-works`): clickable cluster diagram, step-through flows, and analogies (everyday life, Azure/.NET/Ansible) for each part |
 | `dist/local-edits.js` | Migration of lesson/YAML edits saved by older versions |
 | `dist/app.js`, `dist/style.css` | UI and styling |
 | `dist/_headers` | Security headers served by Cloudflare |
