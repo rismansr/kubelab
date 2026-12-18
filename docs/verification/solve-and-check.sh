@@ -357,7 +357,7 @@ solve_54() { if [ -n "$RUNTIME" ]; then key=$($HCP "sudo kubeadm init phase uplo
 if [ -n "$RUNTIME" ]; then
   # faults live in break.sh; inject both, then wait for the worker to be reported NotReady
   for id in 41 42; do NS=$(ns "$id"); export NS GROUP; ( cd "$R/$NS" && ./break.sh ) || echo "break $id failed" >&2; done
-  for _ in $(seq 1 30); do kubectl get nodes --no-headers | grep -q NotReady && break; sleep 5; done
+  for _ in $(seq 1 30); do grep -q NotReady <<<"$(kubectl get nodes --no-headers)" && break; sleep 5; done
 fi
 before="$(run_checks)"
 for id in $(seq 0 $(( N - 1 ))); do
