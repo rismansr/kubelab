@@ -44,6 +44,11 @@ examCases.push(
   [0, "Control-plane join command", "On the control-plane node, upload the control-plane certificates for a new control-plane node and save a join command for it in join-cp.txt in the task directory, as kubeadm prints it (with --control-plane and the certificate key).", "join-cp.txt holds a control-plane join command with a token, the CA hash and a certificate key.", "The kubeadm-certs Secret exists in kube-system and the token in the command is a bootstrap-token Secret.", "kubeadm init phase upload-certs --upload-certs\nkubeadm token create --print-join-command --certificate-key <key>\nkubectl -n kube-system get secret kubeadm-certs"]
 );
 
+// ---- Added with the practice-stage lab (id 55; append only). The exam hosts start some tasks from an unfinished node, so this one installs a package and persists kernel settings.
+examCases.push(
+  [0, "Container runtime package and kernel settings", "On the worker node, run ./prepare.sh in the task directory: it saves the cri-dockerd package as cri-dockerd.deb in the home directory of the login user on the worker. Install that package. The lab has no Docker daemon, so the cri-docker service cannot run here: the installed package and its enabled service are the task. Then set these kernel parameters persistently in /etc/sysctl.d/99-runtime-<ns>.conf and apply them now without a reboot: net.bridge.bridge-nf-call-iptables=1, net.ipv6.conf.all.forwarding=1 and net.ipv4.ip_forward=1.", "The cri-dockerd package is installed and the cri-docker service is enabled on the worker.", "The sysctl file holds the three settings and the running kernel has the same values.", "ssh <worker>\nsudo dpkg -i cri-dockerd.deb\nsystemctl is-enabled cri-docker.service\nsudo sysctl --system\nsysctl net.ipv6.conf.all.forwarding", "runtimepkg"]
+);
+
 // Difficulty weights (default 5). Inside each domain the weights are normalised to the official domain percentage.
 const examMeta = {
   "Cluster-wide node reader": {w: 5}, "Node prerequisites audit": {w: 4, node: true}, "Control-plane endpoint inventory": {w: 4}, "CSI driver inventory": {w: 4}, "Helm upgrade and rollback": {w: 6}, "Kustomize image overlay": {w: 5},
@@ -57,7 +62,8 @@ const examMeta = {
   "Kubeadm bootstrap plan": {w: 6}, "Gateway API routing": {w: 7}, "Backend isolation": {w: 6}, "Helm component release": {w: 5},
   "Staging overlay": {w: 5}, "Dynamic volume provisioning": {w: 5}, "Storage retention policy": {w: 5},
   "Service with no backends": {w: 6}, "Stalled rollout": {w: 5}, "Unschedulable Pod": {w: 6},
-  "Node agent DaemonSet": {w: 6}, "Operator install": {w: 6}, "CoreDNS rewrite": {w: 6}, "Worker join command": {w: 5, node: true}, "Control-plane join command": {w: 6, node: true}
+  "Node agent DaemonSet": {w: 6}, "Operator install": {w: 6}, "CoreDNS rewrite": {w: 6}, "Worker join command": {w: 5, node: true}, "Control-plane join command": {w: 6, node: true},
+  "Container runtime package and kernel settings": {w: 5, node: true}
 };
 const examWeight = title => examMeta[title]?.w ?? 5;
 const examNeedsNode = title => !!examMeta[title]?.node;
@@ -98,6 +104,20 @@ const fixtureExtra = {
       '  selector: {matchLabels: {app: backup-operator}}', '  template:', '    metadata: {labels: {app: backup-operator}}', '    spec:', '      containers:',
       '      - {name: controller, image: "busybox:1.36", command: ["sleep", "86400"]}', 'CHART');
   },
+  // prepare.sh downloads the pinned cri-dockerd package onto the worker (the exam hands you the file; here the script does).
+  // Pins: release v0.4.11 digests from the GitHub release API. Newer Debian releases (kind nodes) use the bookworm package.
+  runtimepkg(lines) {
+    const base = 'https://github.com/Mirantis/cri-dockerd/releases/download/v0.4.11/cri-dockerd_0.4.11.3-0.';
+    const remote = 'set -e; cd; . /etc/os-release; case "$ID-$VERSION_CODENAME-$(dpkg --print-architecture)" in ' +
+      'ubuntu-noble-amd64) pkg=ubuntu-noble; sum=71959d6f2261f58f294bbd25cb40218a7b5223f9849f778ec8b025c675e2aec3;; ' +
+      'ubuntu-jammy-amd64) pkg=ubuntu-jammy; sum=57af9a1ccbdbfab5f90f0cdc978fe7157d6beab3c54a105b0ff611784c979311;; ' +
+      'debian-*-amd64) pkg=debian-bookworm; sum=6e291dbdda27f28ae11f71b671587db0f860954be82e480e387452c91c6a2e17;; ' +
+      '*) echo "No pinned cri-dockerd package for this OS: save the matching .deb from https://github.com/Mirantis/cri-dockerd/releases/tag/v0.4.11 as cri-dockerd.deb in the home directory of the login user." >&2; exit 1;; esac; ' +
+      'curl -fsSLo cri-dockerd.deb "' + base + '"$pkg"_amd64.deb"; echo "$sum  cri-dockerd.deb" | sha256sum -c -';
+    lines.push("{ printf '%s\\n' '#!/usr/bin/env bash' 'set -e' \"W='$W'\"; cat <<'PREPARE'",
+      '[ -n "$W" ] || { echo "Re-run setup with a worker ssh command as third argument, or save the cri-dockerd package on the worker yourself." >&2; exit 1; }',
+      "$W '" + remote + "'", 'echo "Saved cri-dockerd.deb in the home directory of the login user on the worker."', 'PREPARE', '} > prepare.sh', 'chmod +x prepare.sh');
+  },
   denyall(lines) {
     const np = {apiVersion: 'networking.k8s.io/v1', kind: 'NetworkPolicy', metadata: {name: 'deny-all'}, spec: {podSelector: {matchLabels: {app: 'api'}}, policyTypes: ['Ingress']}};
     lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify(np), 'RESOURCE');
@@ -113,6 +133,7 @@ function cleanupExtra(e) {
   if (has('Worker join command') || has('Control-plane join command')) out.push('# On the control plane: kubeadm token list; kubeadm token delete <id> for the tokens you created (they also expire by themselves)');
   if (has('Pre-provisioned volume')) out.push('kubectl delete pv pv-' + ns('Pre-provisioned volume') + ' --ignore-not-found');
   if (has('etcd backup and restore')) out.push('# On the control plane: sudo rm -rf /var/lib/cka-backup/' + ns('etcd backup and restore') + '.db /var/lib/etcd-restore-' + ns('etcd backup and restore'));
+  if (has('Container runtime package and kernel settings')) out.push('# On the worker: sudo dpkg -P cri-dockerd; sudo rm -f ~/cri-dockerd.deb /etc/sysctl.d/99-runtime-' + ns('Container runtime package and kernel settings') + '.conf; sudo sysctl -w net.ipv6.conf.all.forwarding=0');
   if (has('Scheduler down')) out.push('# On the control plane: confirm /etc/kubernetes/manifests/kube-scheduler.yaml uses --kubeconfig=/etc/kubernetes/scheduler.conf');
   if (has('Worker not Ready')) out.push('# On the worker: confirm "sudo systemctl is-active kubelet" prints active');
   return out;
@@ -190,6 +211,8 @@ const examChecks = {
     String.raw`[ -e csi.txt ] && diff <(kubectl get csidrivers -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | sort) <(sort csi.txt | sed '/^$/d')`],
   "etcd backup and restore": [String.raw`[ -n "$CP" ] || exit 99; $CP "sudo etcdutl snapshot status /var/lib/cka-backup/$NS.db" >/dev/null`,
     String.raw`[ -n "$CP" ] || exit 99; $CP "sudo test -d /var/lib/etcd-restore-$NS/member"`],
+  "Container runtime package and kernel settings": [String.raw`[ -n "$W" ] || exit 99; $W "dpkg -s cri-dockerd 2>/dev/null | grep -qx 'Status: install ok installed'" && [ "$($W 'systemctl is-enabled cri-docker.service 2>/dev/null')" = enabled ]`,
+    String.raw`[ -n "$W" ] || exit 99; f=/etc/sysctl.d/99-runtime-$NS.conf; for kv in net.bridge.bridge-nf-call-iptables=1 net.ipv6.conf.all.forwarding=1 net.ipv4.ip_forward=1; do k=$(echo "$kv" | cut -d= -f1); v=$(echo "$kv" | cut -d= -f2); $W "grep -Eq '^ *$k *= *$v *\$' $f" || exit 1; [ "$($W "sysctl -n $k")" = "$v" ] || exit 1; done`],
   "Upgrade planning": [String.raw`grep -q 'kubeadm upgrade apply' upgrade-plan.txt`,
     String.raw`grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' target-version.txt && grep -q "$(cat target-version.txt)" upgrade-plan.txt`],
   "Certificate expiry": [String.raw`[ "$(wc -l < cert-expiry.txt)" -ge 1 ] && grep -qE '[A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4} [0-9]{2}:[0-9]{2} UTC' cert-expiry.txt`,

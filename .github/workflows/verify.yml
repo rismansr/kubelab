@@ -161,6 +161,9 @@ jobs:
           KIND
           # kubelets in kind nodes share the runner's inotify limits; a restarted kubelet fails with "too many open files" otherwise
           sudo sysctl -w fs.inotify.max_user_instances=1024 fs.inotify.max_user_watches=1048576
+          # The lab nodes load br_netfilter (node-prep.sh). Without it on the runner, /proc/sys/net/bridge does not exist inside the
+          # kind nodes, and the kernel-settings task cannot set or read net.bridge.bridge-nf-call-iptables. Load it before the nodes start.
+          sudo modprobe br_netfilter
           kind create cluster --config kind.yaml --wait 180s
           kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.30.0/manifests/calico.yaml
           kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml

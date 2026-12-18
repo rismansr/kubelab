@@ -331,6 +331,7 @@ const examGuide = `
 <li><strong>Workers</strong> (<code>w1</code>, <code>w2</code>): 2 vCPU, 2 GB RAM, 20 GB disk each. Two schedulable workers are needed for the drain and taint tasks</li>
 </ul>
 <p>Create the VMs with Multipass or provision them yourself (Hyper-V, VirtualBox, KVM, Proxmox, Azure). Build the cluster with the Ansible playbook or the shell scripts, then run the add-on script: Calico, Metrics Server, a default StorageClass, Gateway API, and a controller for IngressClass <code>lab</code> and GatewayClass <code>lab</code>.</p>
+<p>To practise the install steps themselves (node preparation, <code>kubeadm init</code>, installing a CNI), snapshot the VMs at those stages: <a href="https://github.com/rismansr/kubelab/blob/main/docs/lab-setup.md#7-practice-the-install-steps-optional" target="_blank" rel="noopener">Practice the install steps</a>.</p>
 <p><a href="https://github.com/rismansr/kubelab/blob/main/docs/lab-setup.md" target="_blank" rel="noopener">Lab setup guide: sizing, VM options, scripts, add-ons, troubleshooting</a></p>
 </section>
 <section class="panel">
