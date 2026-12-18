@@ -33,6 +33,19 @@ YAML
   kubeadm init --config /root/kubeadm-init.yaml
 fi
 
+# etcdctl and etcdutl for the etcd backup lessons and the mock exam's etcd task. kubeadm runs etcd in a
+# container and installs no client on the host. Skipped when the right version is already there.
+if ! etcdutl version 2>/dev/null | grep -q "${ETCD_VERSION#v}"; then
+  etcd_tmp="$(mktemp -d)"
+  etcd_tar="etcd-${ETCD_VERSION}-linux-amd64.tar.gz"
+  etcd_url="https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}"
+  curl -fsSL "$etcd_url/$etcd_tar" -o "$etcd_tmp/$etcd_tar"
+  curl -fsSL "$etcd_url/SHA256SUMS" -o "$etcd_tmp/SHA256SUMS"
+  (cd "$etcd_tmp" && grep " ${etcd_tar}\$" SHA256SUMS | sha256sum -c -)
+  tar -xzf "$etcd_tmp/$etcd_tar" -C /usr/local/bin --strip-components=1 --wildcards '*/etcdctl' '*/etcdutl'
+  rm -rf "$etcd_tmp"
+fi
+
 # kubectl for the login user that ran sudo (and for root)
 for h in /root "$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)"; do
   mkdir -p "$h/.kube"
