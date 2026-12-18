@@ -39,12 +39,13 @@ curl -fsSL "https://pkgs.k8s.io/core:/stable:/${K8S_MINOR}/deb/Release.key" | gp
 chmod 644 /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/${K8S_MINOR}/deb/ /" > /etc/apt/sources.list.d/kubernetes.list
 apt-get update -qq
-apt-mark unhold kubelet kubeadm kubectl >/dev/null 2>&1 || true
-apt-get install -y -qq kubelet kubeadm kubectl
-apt-mark hold kubelet kubeadm kubectl
+apt-mark unhold kubelet kubeadm kubectl cri-tools >/dev/null 2>&1 || true
+# cri-tools gives crictl, which the lessons use on the nodes; kubeadm 1.37 no longer pulls it in
+apt-get install -y -qq kubelet kubeadm kubectl cri-tools
+apt-mark hold kubelet kubeadm kubectl cri-tools
 systemctl enable kubelet >/dev/null 2>&1
 
-# the lessons use crictl; point it at containerd
+# point crictl at containerd
 printf 'runtime-endpoint: unix:///run/containerd/containerd.sock\n' > /etc/crictl.yaml
 
 echo "== done: $(hostname) $(kubeadm version -o short)"

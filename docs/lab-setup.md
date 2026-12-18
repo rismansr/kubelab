@@ -73,8 +73,8 @@ Then pick **3A** (Ansible, from your workstation) or **3B** (shell scripts on ea
 ## 3. Build the cluster
 
 Both paths run the same two scripts, `docs/lab/node-prep.sh` (swap off, `overlay` and `br_netfilter`,
-`ip_forward`, containerd with the systemd cgroup driver, kubeadm/kubelet/kubectl held at the chosen minor) and
-`docs/lab/control-plane-init.sh` (`kubeadm init` with pod CIDR `10.244.0.0/16`, the same value the mock exam's bootstrap task uses).
+`ip_forward`, containerd with the systemd cgroup driver, kubeadm/kubelet/kubectl and `crictl` held at the chosen minor) and
+`docs/lab/control-plane-init.sh` (`kubeadm init` with pod CIDR `10.244.0.0/16`, the same value the mock exam's bootstrap task uses; then `etcdctl` and `etcdutl` at `ETCD_VERSION`, checked against the release checksums, for the etcd backup task).
 
 ### 3A. With Ansible (recommended)
 
@@ -140,6 +140,7 @@ kubectl get nodes                                   # 3 nodes Ready
 kubectl get ingressclass,gatewayclass,storageclass  # lab, lab (Accepted True), local-path (default)
 kubectl top nodes                                   # works after about a minute
 kubectl config current-context                      # kubernetes-admin@kubernetes  <- the LAB_CONTEXT
+ssh lab@<cp1-ip> 'sudo etcdutl version && sudo crictl ps'   # the etcd tools and crictl on the node
 ```
 
 For the full exam, tick **My lab has ssh and sudo access** in KubeLab and run the setup and check scripts with
@@ -156,6 +157,7 @@ Requirement-to-lab map (the same list the app shows on the exam prepare screen):
 | App requirement | Provided by |
 | --- | --- |
 | ssh and sudo to a control plane and a worker | the three VMs |
+| `etcdctl` and `etcdutl` on the control-plane node (etcd backup task) | `control-plane-init.sh` |
 | At least two schedulable workers | `w1`, `w2` |
 | CNI that enforces NetworkPolicy | Calico |
 | Metrics Server | `addons.sh` |

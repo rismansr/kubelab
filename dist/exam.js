@@ -150,6 +150,7 @@ function examView(){
     const req=['kubectl, Bash, and permission to create namespaces and lab resources'];
     if(need('Helm component release')||need('Helm upgrade and rollback'))req.push('Helm 3 or 4');
     if(e.nodes)req.push('ssh and sudo access to a control-plane node and a worker (kubeadm cluster) for the node-level tasks');
+    if(need('etcd backup and restore'))req.push('etcdctl and etcdutl on the control-plane node');
     if(need('Busiest Pod'))req.push('Metrics Server');
     if(need('Drain a node')||need('Taint and tolerate'))req.push('At least two schedulable worker nodes');
     if(need('Egress policy')||need('Policy blocks the backend'))req.push('A CNI plugin that enforces NetworkPolicy (egress and ingress)');
