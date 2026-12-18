@@ -15,9 +15,9 @@ printf 'changed files:\n%s\n' "${files:-  (none)}" >&2
 app=$(printf '%s\n' "$files" | awk 'NF && !(/^docs\// && !/^docs\/verification\//) && !/\.md$/ && !/^\.claude\// {f=1} END {print f ? "true" : "false"}')
 
 exam=false
-if printf '%s\n' "$files" | grep -qE '^(docs/verification/(extract\.js|solve-and-check\.sh)|\.github/workflows/verify\.yml)$'; then
+if grep -qE '^(docs/verification/(extract\.js|solve-and-check\.sh)|\.github/workflows/verify\.yml)$' <<<"$files"; then
   exam=true; echo "exam: harness or workflow changed" >&2
-elif printf '%s\n' "$files" | grep -qE '^dist/.*\.js$'; then
+elif grep -qE '^dist/.*\.js$' <<<"$files"; then
   tmp=$(mktemp -d); trap 'git worktree remove --force "$tmp/base" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
   git worktree add --detach "$tmp/base" "$base" >/dev/null 2>&1
   if ! OUT="$tmp/out-base" node "$tmp/base/docs/verification/extract.js" >/dev/null 2>&1; then
@@ -30,7 +30,7 @@ elif printf '%s\n' "$files" | grep -qE '^dist/.*\.js$'; then
     done
   fi
 fi
-lab=$(printf '%s\n' "$files" | grep -qE '^docs/lab/' && echo true || echo false)
+lab=$(grep -qE '^docs/lab/' <<<"$files" && echo true || echo false)
 echo "app=$app"
 echo "exam=$exam"
 echo "lab=$lab"
