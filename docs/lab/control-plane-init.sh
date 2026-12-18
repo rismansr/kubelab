@@ -35,7 +35,7 @@ fi
 
 # etcdctl and etcdutl for the etcd backup lessons and the mock exam's etcd task. kubeadm runs etcd in a
 # container and installs no client on the host. Skipped when the right version is already there.
-if ! etcdutl version 2>/dev/null | grep -q "${ETCD_VERSION#v}"; then
+if ! grep -q "${ETCD_VERSION#v}" <<<"$(etcdutl version 2>/dev/null || true)"; then
   etcd_tmp="$(mktemp -d)"
   etcd_tar="etcd-${ETCD_VERSION}-linux-amd64.tar.gz"
   etcd_url="https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}"
