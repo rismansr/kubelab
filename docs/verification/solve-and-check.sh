@@ -354,6 +354,14 @@ solve_54() { if [ -n "$RUNTIME" ]; then key=$($HCP "sudo kubeadm init phase uplo
   else key=$(openssl rand -hex 32); kubectl -n kube-system create secret generic kubeadm-certs --from-literal=placeholder=x >/dev/null
     echo "kubeadm join lab-api.example:6443 --token $(fake_token) --discovery-token-ca-cert-hash sha256:$(ca_hash) --control-plane --certificate-key $key" > join-cp.txt; fi; }
 
+# 55 runtime package and kernel settings: both outcomes need ssh to the worker, so only the kind job proves them (the sandbox reports SKIP).
+# kind nodes are Debian with a containerd built from source, so the package's containerd dependency is not met there: --force-depends.
+solve_55() { if [ -n "$RUNTIME" ]; then
+  ./prepare.sh
+  $HW "cd; sudo dpkg -i --force-depends cri-dockerd.deb"
+  $HW "printf 'net.bridge.bridge-nf-call-iptables = 1\nnet.ipv6.conf.all.forwarding = 1\nnet.ipv4.ip_forward = 1\n' | sudo tee /etc/sysctl.d/99-runtime-$NS.conf >/dev/null; sudo sysctl -p /etc/sysctl.d/99-runtime-$NS.conf"
+  fi; }
+
 if [ -n "$RUNTIME" ]; then
   # faults live in break.sh; inject both, then wait for the worker to be reported NotReady
   for id in 41 42; do NS=$(ns "$id"); export NS GROUP; ( cd "$R/$NS" && ./break.sh ) || echo "break $id failed" >&2; done

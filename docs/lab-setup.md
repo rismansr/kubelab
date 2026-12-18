@@ -173,6 +173,37 @@ Requirement-to-lab map (the same list the app shows on the exam prepare screen):
 - Exam leftovers: the app's cleanup script removes the task namespaces.
 - Rebuild from scratch: Multipass `bash docs/lab/multipass-up.sh destroy`; hand-made VMs, run `sudo kubeadm reset -f` on each node, then repeat step 3.
 
+## 7. Practice the install steps (optional)
+
+The exam hosts are kubeadm clusters that were built for you, and the mock exams assume the same. The curriculum still lists
+preparing the infrastructure, creating a cluster with kubeadm and installing a CNI, and some tasks start from a node or cluster that is
+not finished (candidates report installing a package and kernel settings, or a CNI on a cluster that has none; the exam is under NDA,
+so treat that as something to practise, not a confirmed list). To practise those steps on the same three VMs, **snapshot all three
+VMs together at each stage** and roll back between sessions:
+
+| Stage | Take the snapshot | The VMs hold | Practise (lesson) |
+| --- | --- | --- | --- |
+| `s0-bare` | after step 2 | Ubuntu and the login user, nothing Kubernetes | node preparation: swap, `overlay` and `br_netfilter`, sysctl, containerd with `SystemdCgroup`, the kubeadm packages (Node prerequisites for kubeadm) |
+| `s1-prepped` | after `node-prep.sh` on every node (path 3B) | containerd and the held kubeadm packages, no cluster | `kubeadm init`, `kubeadm join` (Node preparation & kubeadm init/join) |
+| `s2-nocni` | after `ansible-playbook site.yml` (3A), or after `control-plane-init.sh` and both joins (3B), **before** `addons.sh` | a cluster whose nodes are `NotReady` | install a CNI that enforces NetworkPolicy and verify it (CNI, CSI & CRI) |
+| `s3-exam` | after step 4 | the full lab | the mock exams |
+
+Check each stage before you snapshot it:
+
+```bash
+# s0-bare / s1-prepped: no cluster yet
+ssh lab@<cp1-ip> 'command -v containerd; command -v kubeadm; ls /etc/kubernetes/admin.conf'   # s0: nothing; s1: both binaries, no admin.conf
+# s2-nocni
+kubectl get nodes                                  # 3 nodes, all NotReady
+kubectl -n kube-system get pods | grep -E 'calico|flannel'   # nothing
+# s3-exam: step 5 above
+```
+
+Snapshots are taken with the VMs shut down, so every stage starts from a clean boot. A snapshot pins the Kubernetes version and the
+certificates that kubeadm made (valid for one year), so rebuild the stages after a version bump. A practice stage must not be finished
+by a later `ansible-playbook` or `addons.sh` run: roll back to `s3-exam` before a mock exam. The Ansible path always runs prep, init and
+join together, so use the shell scripts (3B) when you want the `s1-prepped` stage.
+
 ## Troubleshooting
 
 | Symptom | Check |
