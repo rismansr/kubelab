@@ -2,8 +2,8 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const D = path.resolve(__dirname, '../../dist') + '/';
 const ctx = { crypto: require('crypto').webcrypto, console }; vm.createContext(ctx);
-vm.runInContext(['data.js', 'extra.js', 'topics-more.js', 'exam.js', 'exam-extra.js', 'concepts.js'].map(f => fs.readFileSync(D + f, 'utf8')).join('\n') +
-  ';globalThis.o={concepts,conceptParts,conceptObjects,conceptFlows,domains,examCases,examChecks,examMeta,allocation,examNeedsNode,targetVersion,manifests,yamlNames,yamlNotes}', ctx);
+vm.runInContext(['data.js', 'extra.js', 'topics-more.js', 'exam.js', 'exam-extra.js', 'concepts.js', 'quiz-data.js', 'debrief-data.js', 'evidence-data.js', 'library-data.js'].map(f => fs.readFileSync(D + f, 'utf8')).join('\n') +
+  ';globalThis.o={concepts,conceptParts,conceptObjects,conceptFlows,domains,examCases,examChecks,examMeta,allocation,examNeedsNode,targetVersion,manifests,yamlNames,yamlNotes,quizBank,taskDebrief,evidenceCases,lessonExtras,competencies,errorGuide,incidents,releaseNotes,docDrills,glossary}', ctx);
 const o = ctx.o; let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 const total = o.allocation.reduce((a, b) => a + b, 0);
@@ -35,4 +35,25 @@ const badLinks = cIds.flatMap(id => o.concepts[id].lessons.filter(t => !titles.h
 ok(badLinks.length === 0, 'concept lesson links name existing lessons' + (badLinks.length ? ': ' + badLinks.join('; ') : ''));
 const badSteps = o.conceptFlows.flatMap(f => f.steps.flatMap(s => s[0].filter(id => id !== 'users' && !o.conceptParts.includes(id))));
 ok(badSteps.length === 0 && o.conceptFlows.every(f => f.steps.every(s => s.length === 3 && s[1] && s[2])), 'every flow step lights diagram parts and has a "stuck here" hint' + (badSteps.length ? ': ' + badSteps : ''));
+// Study features: every item points at a lesson or task that exists. Quiz and evidence ids are stored in the learner's browser.
+const lessonIds = o.domains.flatMap((d, g) => d[4].map((_, j) => g + '-' + j)), has = new Set(lessonIds), taskTitles = new Set(o.examCases.map(r => r[1]));
+const uniq = l => new Set(l).size === l.length, list = l => l.length ? ': ' + l.join(', ') : '';
+const badQ = o.quizBank.filter(x => !(/^q\d{3}$/.test(x.id) && has.has(x.l) && x.q && x.w && (x.t === 'm' ? x.o.length === 4 && uniq(x.o) : x.t === 'c' ? x.a.length && x.a.every(a => a.trim()) : x.t === 'o' && x.o.length >= 3 && uniq(x.o)))).map(x => x.id);
+ok(badQ.length === 0 && uniq(o.quizBank.map(x => x.id)), 'every question has a unique id, an existing lesson and an answer' + list(badQ));
+ok(lessonIds.every(id => o.quizBank.some(x => x.l === id)), 'every lesson has at least one question');
+const noDebrief = [...taskTitles].filter(t => !(o.taskDebrief[t] && o.taskDebrief[t].length === 4 && o.taskDebrief[t].every(x => x && !x.includes('${'))));
+ok(noDebrief.length === 0 && Object.keys(o.taskDebrief).every(t => taskTitles.has(t)), 'every mock task has a debrief, and no debrief is orphaned' + list(noDebrief));
+ok(uniq(o.evidenceCases.map(x => x.id)) && o.evidenceCases.every(x => /^e\d\d$/.test(x.id) && has.has(x.l) && x.o.length === 4 && x.ev && x.q && x.w), 'every evidence case has 4 options and an existing lesson');
+ok(lessonIds.every(id => o.lessonExtras[id] && o.lessonExtras[id].length === 2) && Object.keys(o.lessonExtras).length === lessonIds.length, 'every lesson has a "Break it" and a "Teach it back" prompt');
+const badC = o.competencies.filter(c => !(c[2].length && c[2].every(t => taskTitles.has(t)) && c[3].length && c[3].every(l => has.has(l)))).map(c => c[1]);
+const csvRows = fs.readFileSync(path.resolve(__dirname, '../cka-coverage.csv'), 'utf8').trim().split('\n').length - 1;
+ok(badC.length === 0 && o.competencies.length === csvRows, 'the coverage view lists the ' + csvRows + ' competencies of cka-coverage.csv with existing tasks and lessons' + list(badC));
+ok(uniq(o.errorGuide.map(e => e.id)) && o.errorGuide.every(e => has.has(e.l) && e.title && e.cause && e.fix && new RegExp(e.re, 'i')), 'every error entry compiles and names an existing lesson');
+ok(o.incidents.every(i => i.url.startsWith('https://') && i.l.every(l => has.has(l))) && o.releaseNotes.every(r => r.url.startsWith('https://kubernetes.io/blog/')), 'incidents and release changes carry their source');
+ok(uniq(o.docDrills.map(d => d[0])) && o.docDrills.every(d => d.length === 4 && !d[3].startsWith('/') && !d[3].startsWith('http')) && uniq(o.glossary.map(g => g[0])), 'documentation lookups and glossary terms are well formed');
+// Offline: the service worker precaches every script and style the page loads.
+const html = fs.readFileSync(D + 'index.html', 'utf8'), sw = fs.readFileSync(D + 'sw.js', 'utf8');
+const cached = [...sw.match(/const FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+const loaded = [...html.matchAll(/(?:<script src|rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1]);
+ok(loaded.every(f => cached.includes(f)) && cached.every(f => f === './' || fs.existsSync(D + f)), 'the service worker precaches every script and style, and only files that exist' + list(loaded.filter(f => !cached.includes(f))));
 process.exit(bad ? 1 : 0);

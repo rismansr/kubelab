@@ -40,7 +40,11 @@ function shuffleExam(items) {
 function prepareExam() {
   if (state.exam) return;
   const nodes=!!document.querySelector('#hasnodes')?.checked;
-  const groups=allocation.flatMap((count,g)=>shuffleExam(examCases.map((row,id)=>({row,id})).filter(x=>x.row[0]===g&&(nodes||!examNeedsNode(x.row[1])))).slice(0,count).map(x=>x.id));
+  const weak=!!document.querySelector('#weakspots')?.checked;
+  const groups=allocation.flatMap((count,g)=>{
+    const pool=examCases.map((row,id)=>({row,id})).filter(x=>x.row[0]===g&&(nodes||!examNeedsNode(x.row[1])));
+    return (typeof drawTasks==='function'?drawTasks(pool,count,weak):shuffleExam(pool).slice(0,count)).map(x=>x.id);
+  });
   state.exam={key:'cka-'+crypto.randomUUID().slice(0,8),order:shuffleExam(groups),phase:'prep',at:0,flags:{},completed:{},grades:{},nodes};
   save(); render();
 }
@@ -141,7 +145,7 @@ function archiveExam(){
   });
   const score=Math.round(results.reduce((sum,x)=>sum+x.points,0));
   state.history.unshift({date:new Date().toISOString(),duration:120,count:results.filter(x=>x.points>=x.max-0.001).length,total:results.length,score,breakdown,results,reason:e.reason});
-  delete state.exam;save();go(5);
+  delete state.exam;save();if(typeof activity==='function')activity();go(5);
 }
 function examView(){
   const e=state.exam;
@@ -170,7 +174,7 @@ function examView(){
   const qualify=value=>value.replaceAll('api.cka.test',ns+'.cka.test').replaceAll('edge.cka.test',ns+'.cka.test').replaceAll('<ns>',ns);
   const taskText=row[1]==='Kubeadm bootstrap plan'?row[2]:qualify(row[2]);
   const pts=examPoints(e)[i];
-  const grade=review?(i===0?'<div class="panel"><h3>Machine grading</h3><p>Download the check script, run it from the directory where setup ran, and paste its <code>RESULT_JSON</code> line. Outcomes marked SKIP need ssh arguments or a manual check. You can still change any box afterwards.</p><pre>bash '+e.key+'-check.sh LAB_CONTEXT_NAME'+(e.nodes?" 'ssh CONTROL_PLANE' 'ssh WORKER'":'')+'</pre><div class="tools"><button onclick="downloadGrader()">Download check script</button></div><textarea id="grades" placeholder="RESULT_JSON={...}" style="width:100%;height:70px"></textarea><button onclick="applyGrades()">Apply results</button></div>':'')+'<h3>Rubric</h3><p>Check the resources in the task namespace and the files in its working directory. The script covers what it can; select the outcomes you achieved when the exam ended.</p><pre>'+esc(qualify(row[5]).replaceAll('$GROUP',e.key+'.lab.example'))+'</pre>'+[0,1].map(n=>'<label class="check"><input type="checkbox" onchange="gradeExam('+n+',this.checked)" '+(e.grades[i+'-'+n]?'checked':'')+'> '+esc(qualify(row[3+n]))+' <b>('+(pts*[0.4,0.6][n]).toFixed(1)+' points)</b></label>').join(''):'<div class="tools"><button onclick="examToggle(\'completed\')">'+(e.completed[i]?'✓ Complete':'Mark complete')+'</button><button onclick="examToggle(\'flags\')">'+(e.flags[i]?'⚑ Flagged':'⚐ Flag for review')+'</button></div>';
+  const grade=review?(i===0?'<div class="panel"><h3>Machine grading</h3><p>Download the check script, run it from the directory where setup ran, and paste its <code>RESULT_JSON</code> line. Outcomes marked SKIP need ssh arguments or a manual check. You can still change any box afterwards.</p><pre>bash '+e.key+'-check.sh LAB_CONTEXT_NAME'+(e.nodes?" 'ssh CONTROL_PLANE' 'ssh WORKER'":'')+'</pre><div class="tools"><button onclick="downloadGrader()">Download check script</button></div><textarea id="grades" placeholder="RESULT_JSON={...}" style="width:100%;height:70px"></textarea><button onclick="applyGrades()">Apply results</button></div>':'')+'<h3>Rubric</h3><p>Check the resources in the task namespace and the files in its working directory. The script covers what it can; select the outcomes you achieved when the exam ended.</p><pre>'+esc(qualify(row[5]).replaceAll('$GROUP',e.key+'.lab.example'))+'</pre>'+[0,1].map(n=>'<label class="check"><input type="checkbox" onchange="gradeExam('+n+',this.checked)" '+(e.grades[i+'-'+n]?'checked':'')+'> '+esc(qualify(row[3+n]))+' <b>('+(pts*[0.4,0.6][n]).toFixed(1)+' points)</b></label>').join('')+(typeof debriefHtml==='function'?debriefHtml(row[1],ns):''):'<div class="tools"><button onclick="examToggle(\'completed\')">'+(e.completed[i]?'✓ Complete':'Mark complete')+'</button><button onclick="examToggle(\'flags\')">'+(e.flags[i]?'⚑ Flagged':'⚐ Flag for review')+'</button></div>';
   const cleanup=review?'<h3>Clean up your lab</h3><p>Run these after you finish grading. Retained PersistentVolumes created by the storage task may remain; list them with <code>kubectl get pv</code> and delete any whose claim was in a task namespace.</p><pre>'+esc(cleanupScript(e))+'</pre>':'';
   const finalAction=review?'<button class="primary" onclick="archiveExam()">Save self-assessment score</button>':'<button onclick="submitExam()">Submit exam</button>';
   return '<section class="panel"><div class="head"><h2>'+(review?'Review · '+esc(({Dikumpulkan:'Submitted','Waktu habis':'Time expired'})[e.reason] || e.reason):'Full CKA mock exam')+'</h2>'+(review?'':'<strong id="examclock" class="examtime" role="timer" aria-label="Exam time remaining"></strong>')+'</div><div class="questiongrid">'+navigate+'</div><p class="sub">✓ Complete &nbsp; ⚑ Flagged for review</p><div class="ey">TASK '+(i+1)+' / '+e.order.length+' &nbsp; · &nbsp; '+pts.toFixed(1)+' POINTS'+(examNeedsNode(row[1])?' &nbsp; · &nbsp; NODE ACCESS':'')+'</div><h2>'+esc(row[1])+'</h2><p>'+esc(taskText)+'</p><pre>'+esc(setup)+'</pre>'+grade+cleanup+'<div class="tools examfoot"><button '+(!i?'disabled':'')+' onclick="stepExam('+(i-1)+')">Previous</button><button '+(i===e.order.length-1?'disabled':'')+' onclick="stepExam('+(i+1)+')">Next</button>'+finalAction+'</div></section>';

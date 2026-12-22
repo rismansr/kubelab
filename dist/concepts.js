@@ -287,6 +287,40 @@ const conceptFlows = [
       [['kubelet', 'pod'], 'The volume is attached to the node and the kubelet mounts it into the container at the `volumeMounts` path.', 'Pod stuck in `ContainerCreating` with FailedMount or FailedAttachVolume Events: the node cannot reach the storage, or a ReadWriteOnce volume is still attached to another node.'],
       [['pod'], 'Deleting the Pod keeps the data. Deleting the PVC applies the reclaimPolicy: Delete removes the PV and the disk (default for dynamic volumes), Retain keeps them for manual cleanup.', 'A retained PV shows `Released` and binds again only after you remove its `spec.claimRef`.']
     ]
+  },
+  {
+    name: 'A worker node dies', intro: 'A worker running a Deployment replica, a StatefulSet Pod and a DaemonSet Pod loses power.',
+    steps: [
+      [['kubelet', 'apiserver'], 'The kubelet on that node stops with it. Its heartbeats stop: the Node status and the node\'s Lease in `kube-node-lease` are no longer renewed.', 'The node can still show `Ready` for a short while. `kubectl describe node` shows when the last heartbeat arrived.'],
+      [['cm', 'apiserver'], 'The node controller in the controller-manager sets the node\'s Ready condition to `Unknown`, shown as `NotReady`, and adds the `node.kubernetes.io/unreachable` taint.', '`NotReady` on a machine that is up: on the node, check `systemctl status kubelet` and `journalctl -u kubelet`, then containerd.'],
+      [['cm', 'kubeproxy', 'pod'], 'The Pods on that node are marked not Ready. They drop out of the ready endpoints, and kube-proxy stops sending them new connections.', 'A Service whose only replica was there now has nothing to send to: `kubectl get endpointslices`.'],
+      [['cm', 'apiserver', 'pod'], 'Nothing is moved yet. By default a Pod tolerates the `unreachable` taint for 300 seconds, then it is marked for deletion. DaemonSet Pods have no time limit and stay.', 'Pods still listed on a `NotReady` node after a minute are normal. Afterwards they stay `Terminating`, because no kubelet can confirm the deletion.'],
+      [['cm', 'scheduler', 'apiserver'], 'The ReplicaSet no longer counts the `Terminating` Pod and creates a replacement, which the scheduler places on a healthy node. A bare Pod with no controller is not replaced.', 'Replacement `Pending`: read its Events. There may be no room, or its node selector, affinity or volume ties it to the dead node.'],
+      [['cm', 'apiserver', 'pod'], 'The StatefulSet Pod is not replaced while the old one is `Terminating`, so two Pods never run with one identity.', 'If the machine is really off, delete the Node object or force delete the Pod. Do this only when you are sure the old Pod is not running anywhere.']
+    ]
+  },
+  {
+    name: 'The control plane starts', intro: 'A kubeadm control-plane node reboots. None of it can be driven with `kubectl` until the API server is back.',
+    steps: [
+      [['kubelet', 'cri'], 'systemd starts containerd and the kubelet. Both are ordinary Linux services, not Pods.', '`systemctl status containerd kubelet` and `journalctl -u kubelet`. Swap turned on or a broken kubelet config stops the kubelet.'],
+      [['kubelet'], 'The kubelet reads the manifests in `/etc/kubernetes/manifests` (its `staticPodPath`). It needs no API server for this.', 'A manifest that was moved or deleted means that component never starts.'],
+      [['kubelet', 'cri', 'etcd', 'apiserver', 'scheduler', 'cm'], 'It asks containerd to run these static Pods: etcd, the API server, the controller-manager and the scheduler. They start at about the same time.', 'Use the runtime directly: `sudo crictl ps -a`, then `sudo crictl logs <container-id>`.'],
+      [['apiserver', 'etcd'], 'Once the API server reaches etcd, it serves on port 6443. Until then `kubectl` cannot connect.', 'Connection refused on 6443: read the kube-apiserver and etcd logs with `crictl`. Look for a wrong flag, certificate path or etcd address.'],
+      [['scheduler', 'cm', 'apiserver'], 'The scheduler and the controller-manager connect to the API server and take their leader leases. Reconciling resumes.', 'New Pods `Pending` with no Events: the scheduler. A Deployment that creates no Pods: the controller-manager.'],
+      [['kubelet', 'apiserver'], 'The kubelet reports the node and shows a mirror Pod for each static Pod. Those are what you see in `kubectl get pods -n kube-system`.', 'Deleting a mirror Pod does not stop the container. Change or move the manifest file instead.'],
+      [['kubeproxy', 'cni', 'coredns'], 'kube-proxy and the network add-on run on the node, and CoreDNS answers again. The node is `Ready` and Services and DNS work.', 'Node `NotReady` with `cni plugin not initialized`: look at the network add-on.']
+    ]
+  },
+  {
+    name: 'The API checks a request', intro: 'You run `kubectl create -f pod.yaml -n lab`. The API server decides whether to accept it.',
+    steps: [
+      [['kubectl', 'apiserver'], 'kubectl takes the server address and your credentials from the current context in the kubeconfig and sends an HTTPS request.', 'Connection refused or timeout: wrong server, or the API server is down. An `x509` error: wrong CA or an expired certificate.'],
+      [['apiserver'], 'Authentication: who are you? The API server checks the client certificate or token.', '`401 Unauthorized`: check the user in `kubectl config view --minify`.'],
+      [['apiserver'], 'Authorization: may this user create Pods in `lab`? RBAC looks for a role bound to the user or its groups that allows it.', '`403 Forbidden` names the verb, resource and namespace. Test it with `kubectl auth can-i create pods -n lab --as=<user>`.'],
+      [['apiserver'], 'Mutating admission may change the object: it sets the default ServiceAccount, and a LimitRange adds default requests and limits.', 'Fields you did not write come from here. See `kubectl get pod <name> -o yaml` and `kubectl describe limitrange`.'],
+      [['apiserver'], 'The object is checked against its schema, then validating admission applies policy such as ResourceQuota, Pod Security and webhooks.', '`unknown field`, `exceeded quota`, `violates PodSecurity` or a webhook timeout all stop the request here.'],
+      [['apiserver', 'etcd'], 'Only now is the Pod stored in etcd, and you see `pod/web created`. Reads such as get, list and watch are authenticated and authorized but skip admission.', 'Created but not running: the request is done. Follow the first flow from the scheduler step.']
+    ]
   }
 ];
 
