@@ -87,7 +87,7 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   ok((await p.textContent('#app')).includes('Observability team access · 5/5'), 'old history entry (no max) renders as n/5');
   // --- phone layout and accessibility
   await p.setViewportSize({ width: 390, height: 800 });
-  for (const h of ['overview', 'topics', 'commands', 'yaml', 'practice', 'exams', 'full-exam', 'how-it-works', 'lesson/0-0']) {
+  for (const h of ['overview', 'topics', 'commands', 'yaml', 'practice', 'exams', 'full-exam', 'how-it-works', 'lesson/0-0', 'quiz', 'lookup']) {
     await p.evaluate(h => { location.hash = h; }, h); await p.waitForTimeout(150);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone: #' + h + ' has no sideways page scroll');
   }
@@ -161,7 +161,7 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => go(0));
   ok(await p.evaluate(() => getComputedStyle($('#tabbar')).display === 'flex' && getComputedStyle($('#nav')).display === 'none'), 'phone: bottom tab bar replaces the clipped horizontal nav');
   await p.click('#tabbar button:has-text("More")');
-  ok(await p.evaluate(() => [...inside.querySelectorAll('button.quick')].length === 7 && document.documentElement.scrollWidth <= innerWidth), 'phone: the More sheet lists all 7 sections without horizontal scroll');
+  ok(await p.evaluate(() => [...inside.querySelectorAll('button.quick')].length === 9 && document.documentElement.scrollWidth <= innerWidth), 'phone: the More sheet lists all 9 sections without horizontal scroll');
   await p.click('#inside button.quick:has-text("Mock exams")'); ok((await p.textContent('#crumb')) === 'Mock exams', 'phone: a section picked from More opens');
   // --- learner-journey audit fixes
   await p.setViewportSize({ width: 1366, height: 768 });
@@ -169,7 +169,7 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.keyboard.press('Tab'); ok(await p.evaluate(() => document.activeElement.classList.contains('skip')), 'skip link is the first tab stop');
   await p.keyboard.press('Enter'); ok(await p.evaluate(() => document.activeElement === $('#app h1') && location.hash === '#overview'), 'skip link moves focus to the page heading without changing the route');
   await p.click('#nav button[data-n="1"]'); ok(await p.evaluate(() => document.activeElement === $('#app h1') && $('#nav button.on').textContent === 'Lessons'), 'choosing a menu item moves focus to the new page heading');
-  ok(await p.evaluate(() => [...document.querySelectorAll('#nav .nlabel')].map(e => e.textContent).join() === 'LEARN,REFERENCE,PRACTISE' && document.querySelectorAll('#nav button').length === 7), 'menu groups: Overview, Learn, Reference, Practise (7 items, no separate Full exam)');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#nav .nlabel')].map(e => e.textContent).join() === 'LEARN,REFERENCE,PRACTISE' && document.querySelectorAll('#nav button').length === 9), 'menu groups: Overview, Learn, Reference, Practise (9 items, no separate Full exam)');
   await p.evaluate(() => { location.hash = 'full-exam'; }); await p.waitForSelector('#hasnodes');
   ok(await p.evaluate(() => $('#nav button.on').textContent === 'Mock exams' && $('.back') && $('#hasnodes').getBoundingClientRect().width >= 24), 'Full exam is part of Mock exams: menu item stays selected, back link, large node-access control');
   // global search: finds by synonym, by command, by YAML; keyboard operable
@@ -284,6 +284,77 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   // light theme: tokens, not a filter
   await p.evaluate(() => { document.documentElement.classList.add('light'); location.hash = 'overview'; render(); });
   ok(await p.evaluate(() => getComputedStyle($('header')).backgroundColor === 'rgb(243, 245, 250)' && getComputedStyle($('.primary')).filter === 'none' && getComputedStyle(document.body).filter === 'none'), 'light theme uses its own colours (no filter inversion), header has a background'); await p.evaluate(() => document.documentElement.classList.remove('light'));
+  // --- quiz, lookup, debrief, weak spots, coverage, backup and offline
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.evaluate(() => { localStorage.clear(); state.levels = {}; state.history = []; delete state.sim; delete state.exam; save(); location.hash = 'quiz'; });
+  await p.waitForSelector('text=Start 10 questions'); await p.click('text=Start 10 questions'); await p.waitForSelector('#qh');
+  ok(await p.evaluate(() => run.ids.length === 10 && new Set(run.ids).size === 10 && new Set(run.ids.map(id => domOf(quizById.get(id).l))).size >= 3), 'quiz: a run has 10 different questions across domains');
+  // answer every question correctly through the page
+  for (let i = 0; i < 10; i++) {
+    const t = await p.evaluate(() => quizById.get(run.ids[run.i]).t);
+    if (t === 'm') await p.check('.opts input[value="0"]');
+    else if (t === 'c') await p.fill('#qcmd', await p.evaluate(() => quizById.get(run.ids[run.i]).a[0]));
+    else await p.evaluate(() => { run.order.sort((a, b) => a - b); render(); });
+    await p.click('#qcheck'); if (i === 0) ok(await p.evaluate(() => /Right/.test($('.verdict').textContent) && !!$('.verdict a[href^="#lesson/"]') && document.activeElement === $('#qnext')), 'quiz: the verdict explains, links the lesson and takes focus');
+    await p.click('#qnext');
+  }
+  ok(/10 of 10 right/.test(await p.textContent('#qh')), 'quiz: all right answers score 10 of 10');
+  ok(await p.evaluate(() => { const q = JSON.parse(localStorage['kube.quiz.v1']); return Object.keys(q.cards).length === 10 && Object.values(q.cards).every(c => c.box === 1 && c.due === dayKey(1)) && q.days.length === 1; }), 'quiz: right answers move to box 1, due tomorrow, stored in kube.quiz.v1');
+  ok(await p.evaluate(() => cmdRight({ a: ['kubectl get pods -n kube-system -o wide'] }, 'k get po --namespace=kube-system -owide') && cmdRight({ a: ['kubectl rollout undo deployment/web'] }, 'kubectl rollout undo deploy web') && !cmdRight({ a: ['kubectl get pods -n kube-system'] }, 'kubectl get pods') && !cmdRight({ a: ['kubectl drain node01 --ignore-daemonsets'] }, 'kubectl cordon node01')), 'quiz: command answers ignore spelling differences and keep real ones');
+  ok(await p.evaluate(() => quizBank.filter(q => q.t === 'c').every(q => q.a.every(a => cmdRight(q, a)))), 'quiz: every listed command is accepted');
+  await p.click('#stab-cards'); await p.click('text=Start 10 cards'); await p.click('#flip'); await p.click('text=I missed it');
+  ok(await p.evaluate(() => run.i === 1 && run.missed.length === 1 && loadQuiz().cards[run.missed[0]].box === 0), 'flashcards: a missed card goes back to box 0');
+  await p.click('#stab-docs'); await p.click('text=Start a lookup'); await p.click('#found');
+  ok(await p.evaluate(() => /Found in \d+ s/.test($('.callout').textContent) && $('.callout a').href.startsWith('https://kubernetes.io/docs/') && Object.values(loadQuiz().cards).some(c => c.best > 0)), 'docs lookup: timed, shows the page and keeps the best time');
+  await p.click('#stab-evidence'); await p.click('.listbtn >> nth=0'); await p.click('.opts button:has-text("' + await p.evaluate(() => evidenceCases[0].o[0]) + '")');
+  ok(await p.evaluate(() => /Right/.test($('.verdict').textContent) && loadQuiz().cards.e01.box === 1), 'evidence: the right answer is marked and saved');
+  await p.evaluate(() => { location.hash = 'lookup'; }); await p.waitForSelector('#errq');
+  await p.fill('#errq', '0/3 nodes are available: 3 Insufficient cpu.'); ok(await p.evaluate(() => $('#errs h2').textContent === 'Insufficient cpu or memory' && document.querySelectorAll('#errs .err').length === 1), 'error lookup: a pasted message finds its entry');
+  await p.fill('#errq', 'Error from server (Forbidden): pods is forbidden: User "dev" cannot list resource "pods"'); ok(/Forbidden/.test(await p.textContent('#errs h2')), 'error lookup: an RBAC refusal is recognised');
+  await p.fill('#errq', '<img src=x onerror=alert(1)>'); ok(await p.evaluate(() => !$('#errs img')), 'error lookup: pasted text is never treated as markup');
+  for (const [tab, sel] of [['glossary', '.gloss dt'], ['incidents', '#app .panel a[href^="https://"]'], ['releases', '#app .panel li']]) { await p.click('#stab-' + tab); ok(await p.locator(sel).count() > 2, 'lookup: ' + tab + ' tab has content'); }
+  await p.keyboard.press('Escape'); await p.evaluate(() => { document.activeElement.blur(); searchPage(); }); await p.fill('#gq', 'crashloopbackoff'); await p.click('#gres [role=group][aria-label=Errors] [role=option]');
+  ok(await p.evaluate(() => page === 9 && lookTab === 'errors' && document.activeElement.id === 'err-crashloop'), 'search: an error result opens its entry');
+  await p.evaluate(() => { location.hash = 'lesson/2-0'; }); await p.waitForSelector('.lesson h1');
+  ok(/Break it/.test(await p.textContent('.lesson .panel')) && /Teach it back/.test(await p.textContent('.lesson .panel')), 'lesson: has Break it and Teach it back');
+  // weak spots: a task failed last time is drawn far more often than one passed
+  const freq = await p.evaluate(() => { const g4 = examCases.map((row, id) => ({ row, id })).filter(x => x.row[0] === 4), [a, b] = g4;
+    state.history = [{ date: new Date().toISOString(), score: 0, count: 1, total: 2, breakdown: domains.map(() => ({ passed: 0, total: 0 })), results: [{ id: a.id, points: 0, max: 5 }, { id: b.id, points: 5, max: 5 }] }];
+    let fa = 0, fb = 0; for (let i = 0; i < 2000; i++) { const d = drawTasks(g4, 1, true)[0].id; if (d === a.id) fa++; if (d === b.id) fb++; } return [fa, fb, drawTasks(g4, 6, true).length]; });
+  ok(freq[0] > freq[1] * 2 && freq[2] === 6, 'weak spots: failed tasks are drawn more often (' + freq[0] + ' vs ' + freq[1] + ')');
+  await p.evaluate(() => { save(); location.hash = 'exams'; }); await p.waitForSelector('.coverage');
+  ok(/[1-9]\d* of 27 practised/.test(await p.textContent('.coverage summary')), 'coverage: counts competencies from mock results');
+  await p.click('.coverage summary'); await p.click('details.check > summary'); ok(await p.locator('details.check .debrief').count() === 2, 'history: each task of a full mock has a debrief');
+  await p.evaluate(() => go(0)); ok(await p.evaluate(() => /Question of the day/.test($('.today').textContent) && /Lab task:/.test($('.today').textContent) && /Missed in your mocks/.test($('.today').textContent)), 'overview: today panel offers a question, a lab task and missed mock tasks');
+  await p.click('.today button:has-text("Question of the day")'); ok(await p.evaluate(() => page === 8 && run.ids.length === 1 && run.ids[0] === todaysQuestion().id), 'overview: the question of the day opens');
+  // no debrief while a full mock is running, one per task in review
+  await p.evaluate(() => { location.hash = 'full-exam'; }); await p.waitForSelector('#weakspots'); ok(await p.isChecked('#weakspots'), 'full mock: leaning toward weak spots is on by default');
+  await p.click('text=Prepare exam package'); await p.click('text=Start exam'); await p.waitForSelector('#examclock'); ok(await p.locator('.debrief').count() === 0, 'no debrief while the exam runs');
+  await p.evaluate(() => go(0)); ok(await p.evaluate(() => !/Missed in your mocks/.test($('.today').textContent)), 'overview: no solutions from earlier mocks while the exam runs'); await p.evaluate(() => go(6));
+  await p.evaluate(() => lockExam('Submitted')); await p.waitForSelector('text=Machine grading'); ok(await p.evaluate(() => !!$('.debrief') && !$('.debrief').textContent.includes('<ns>')), 'review shows the debrief with the task namespace filled in');
+  await p.evaluate(() => { delete state.exam; save(); render(); });
+  // full backup: export, erase, import with a preview, and an older version 1 file keeps quiz results
+  await p.evaluate(() => { localStorage['kube.ui.labReady'] = '1'; state.levels = { '0-0': 2 }; save(); go(0); }); await p.click('.backup summary');
+  const [dl4] = await Promise.all([p.waitForEvent('download'), p.click('.backup button:has-text("Export progress")')]);
+  const file = require('fs').readFileSync(await dl4.path(), 'utf8'), bk = JSON.parse(file);
+  ok(bk.version === 2 && Object.keys(bk.quiz.cards).length > 10 && bk.settings['kube.ui.labReady'] === '1' && bk.history.length === 1, 'backup holds progress, history, quiz cards and settings');
+  await p.evaluate(() => { localStorage.clear(); state.levels = {}; state.history = []; render(); }); await p.click('.backup summary').catch(() => {}); await p.evaluate(() => { backupOpen = true; render(); });
+  await p.setInputFiles('#imp', { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(file) }); await p.waitForSelector('#importgo');
+  ok(await p.evaluate(() => !state.levels['0-0'] && /Quiz cards/.test($('.preview').textContent)), 'import shows a preview and changes nothing yet');
+  await p.click('#importgo');
+  ok(await p.evaluate(() => state.levels['0-0'] === 2 && state.history.length === 1 && Object.keys(loadQuiz().cards).length > 10 && localStorage['kube.ui.labReady'] === '1'), 'import restores progress, history, quiz cards and settings');
+  await p.click('#inside button'); await p.evaluate(() => { backupOpen = true; go(0); });
+  await p.setInputFiles('#imp', { name: 'old.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'kubelab', version: 1, levels: { '1-0': 2 }, edits: {}, yaml: {}, history: [] })) }); await p.click('#importgo');
+  ok(await p.evaluate(() => state.levels['1-0'] === 2 && !state.levels['0-0'] && Object.keys(loadQuiz().cards).length > 10), 'a version 1 file still imports and keeps the quiz results');
+  await p.click('#inside button');
+  // damaged quiz storage must not blank the app
+  await p.evaluate(() => { localStorage['kube.quiz.v1'] = '{oops'; run = null; quizTab = 'questions'; go(8); }); await p.waitForSelector('#app h1');
+  ok(await p.evaluate(() => $('#app h1').textContent === 'Quiz' && localStorage['kube.quiz.v1.bak'] === '{oops'), 'damaged quiz data: the page still works and keeps a copy');
+  // offline: the service worker serves the app without a network
+  const off = await b.newContext(), op = await off.newPage(); await op.goto(BASE + '/'); await op.waitForSelector('h1'); await op.evaluate(() => navigator.serviceWorker.ready);
+  await op.waitForFunction(() => caches.open('kubelab-v1').then(c => c.keys()).then(k => k.length >= 20));
+  await off.setOffline(true); await op.goto(BASE + '/#quiz'); await op.reload();
+  ok(await op.waitForSelector('text=Start 10 questions', { timeout: 5000 }).then(() => true, () => false), 'offline: the app and the quiz load from the cache'); await off.close();
   ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
 })();

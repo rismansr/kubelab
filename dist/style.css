@@ -151,3 +151,20 @@ dialog.search{width:min(680px,94vw);margin:10vh auto auto;padding:20px}dialog.se
 
 .expired{margin:6px 0 10px;color:var(--warn)}
 .danger{background:var(--bad-bg);border-color:var(--bad);color:var(--bad);font-weight:620}.quick.dangerlink{color:var(--bad)}
+/* quiz, lookup, debrief and coverage */
+.opts{display:grid;gap:var(--sp-2);border:0;padding:0;margin:var(--sp-3) 0}
+.opt{display:flex;gap:var(--sp-3);align-items:flex-start;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line-control);border-radius:var(--r-m);text-align:left;cursor:pointer}
+button.opt{display:block}button.opt:disabled{opacity:1;cursor:default}
+.opt input{width:20px;height:20px;flex:none;accent-color:var(--accent-fill)}
+.opt.ok{border-color:var(--ok);background:var(--ok-bg)}.opt.bad{border-color:var(--bad);background:var(--bad-bg)}
+.callout.verdict.ok{border-color:var(--ok);background:var(--ok-bg)}.callout.verdict.bad{border-color:var(--bad);background:var(--bad-bg)}
+.order{padding-left:22px}.order li{margin:var(--sp-2) 0}.order li>span:first-child{display:inline-block;vertical-align:middle;margin-right:var(--sp-3)}.ob{display:inline-flex;gap:var(--sp-1);vertical-align:middle}.ob button{min-width:40px;min-height:40px;padding:4px}
+.cmdin{display:block;margin:var(--sp-3) 0}.cmdin>span{display:block;margin-bottom:var(--sp-2);color:var(--text-2)}.cmdin input,.cmdin textarea{font-family:var(--mono);font-size:var(--fs-s)}.cmdin input{min-height:44px}
+.quiz h2{font-size:var(--fs-l);max-width:70ch}.quiz h3{font-size:var(--fs-m)}
+.err h2{font-size:var(--fs-m)}
+.gloss dt{font-weight:620;margin-top:var(--sp-3)}.gloss dd{margin:2px 0 0;color:var(--text-2);max-width:75ch}
+.debrief{margin:var(--sp-3) 0;padding:var(--sp-2) var(--sp-3);border:1px solid var(--line);border-radius:var(--r-m)}.debrief>summary{cursor:pointer;min-height:28px}.debrief p{max-width:75ch}
+.coverage>summary{cursor:pointer}.coverage>summary h2{display:inline;margin:0}
+.cov{list-style:none;padding:0}.cov li{display:flex;gap:var(--sp-3);margin:var(--sp-3) 0}.cov small{display:block;color:var(--text-2)}.cov b{width:14px;flex:none;color:var(--text-2)}.cov b.ok{color:var(--ok)}.cov b.warn{color:var(--warn)}
+.preview{width:100%;border-collapse:collapse;margin:var(--sp-3) 0;font-size:var(--fs-s)}.preview th,.preview td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+.today h3{font-size:var(--fs-s);margin:var(--sp-3) 0 var(--sp-1);color:var(--text-2)}

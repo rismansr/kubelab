@@ -42,7 +42,7 @@ function resetAll(){
   history.replaceState(null,'',location.pathname+location.search);location.reload();
 }
 // another tab erased the data: leave this tab's in-memory copy behind instead of writing it back
-window.addEventListener('storage',e=>{if(!store.resetting&&(e.key===null||e.key==='kube.study.v1'&&e.newValue===null)){store.resetting=true;location.reload()}});
+window.addEventListener('storage',e=>{if(!store.resetting&&(e.key===null||(e.key==='kube.study.v1'||e.key==='kube.quiz.v1')&&e.newValue===null)){store.resetting=true;location.reload()}});
 function downloadRaw(){const url=URL.createObjectURL(new Blob([store.raw],{type:'text/plain'})),a=document.createElement('a');a.href=url;a.download='kubelab-damaged-data.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function banner(html){const b=document.getElementById('banner');if(b)b.innerHTML=html?'<div class="bn">'+html+'</div>':''}
 function storeBanner(){
@@ -104,7 +104,9 @@ const qtok=q=>String(q).toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean),
 const topicHay=t=>(data(t).join(' ')+' '+domains[t.g][0]).toLowerCase().replace(/[-_]/g,' ');
 let sIdx=null,sHits=[],sAct=-1;
 function buildIndex(){
-  const lessons=[],cmds=[],yaml=[],cons=[],pg=[],tasks=[];
+  const lessons=[],cmds=[],yaml=[],cons=[],pg=[],tasks=[],low=s=>s.toLowerCase().replace(/[-_]/g,' '),
+    errs=errorGuide.map(e=>({k:'error',t:e.title,s:'Error lookup',id:e.id,h:low(e.title+' error'),b:low(e.cause)})),
+    terms=glossary.map(([t,d])=>({k:'term',t,s:'Glossary',h:low(t),b:low(d)}));
   topics.forEach(t=>{
     const v=data(t),title=v[0],dom=domains[t.g][0];
     lessons.push({k:'lesson',t:title,s:dom,id:t.id,h:(title+' '+dom).toLowerCase().replace(/[-_]/g,' '),b:v.slice(1).join(' ').toLowerCase().replace(/[-_]/g,' ')});
@@ -114,7 +116,7 @@ function buildIndex(){
   conceptParts.concat(conceptObjects).forEach(id=>{const c=concepts[id];cons.push({k:'concept',t:c.name,s:'Cluster concepts · '+c.kind,id,h:(c.name+' '+c.kind).toLowerCase(),b:[c.what].concat(c.life,c.it).join(' ').toLowerCase()})});
   pages.forEach((n,i)=>pg.push({k:'page',t:n,s:'Page',n:i,h:n.toLowerCase()}));
   examCases.forEach(c=>tasks.push({k:'task',t:c[1],s:'Mock exam task · '+domains[c[0]][0],h:(c[1]+' '+domains[c[0]][0]).toLowerCase()}));
-  return {lessons,cmds,yaml,cons,pg,tasks};
+  return {lessons,cmds,yaml,cons,pg,tasks,errs,terms};
 }
 function runSearch(q){
   const tk=qtok(q),box=document.getElementById('gres'),inp=document.getElementById('gq');sAct=-1;sHits=[];
@@ -126,6 +128,8 @@ function runSearch(q){
       ['Commands',pick(I.cmds,6,e=>matchAll(tk,e.h)?1:0)],
       ['YAML examples',pick(I.yaml,4,rank)],
       ['Cluster concepts',pick(I.cons,4,rank)],
+      ['Errors',pick(I.errs,4,rank)],
+      ['Glossary',pick(I.terms,3,e=>matchAll(tk,e.h)?1:0)],
       ['Pages',pick(I.pg,3,e=>matchAll(tk,e.h)?1:0)],
       ['Mock exam tasks',pick(I.tasks,3,e=>matchAll(tk,e.h)?1:0)]
     ].filter(g=>g[1].length);
@@ -151,6 +155,8 @@ function openHit(i){
   else if(h.k==='yaml'){go(3);tocGo(h.i)}
   else if(h.k==='concept'){go(7);pickConcept(h.id)}
   else if(h.k==='page')go(h.n);
+  else if(h.k==='error'){lookTab='errors';errQ='';go(9);const e=$('#err-'+h.id);if(e){e.scrollIntoView({block:'start'});e.focus({preventScroll:true})}}
+  else if(h.k==='term'){lookTab='glossary';glossQ=h.t;go(9)}
   else go(5);
 }
 function searchPage(){
@@ -161,7 +167,7 @@ function searchPage(){
 
 // ---- Back-up reminder on Overview (audit O4)
 function backupNudge(){
-  const has=Object.values(state.levels).some(v=>v>0)||state.history.length||Object.keys(state.edits).length||Object.keys(state.yaml).length;
+  const has=Object.values(state.levels).some(v=>v>0)||state.history.length||Object.keys(loadQuiz().cards).length||Object.keys(state.edits).length||Object.keys(state.yaml).length;
   if(!has)return '';
   const lb=+uiGet('kube.ui.lastBackup')||0,days=lb?daysSince(lb):0;
   if(lb&&days<14)return '';
