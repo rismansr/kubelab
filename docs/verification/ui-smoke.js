@@ -42,6 +42,10 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.focus('#cflow .stepctl button.primary'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter');
   ok(await p.evaluate(() => document.activeElement.dataset.f === 'next' && cStep === 2), 'keyboard focus stays on Next step after the panel re-renders');
   ok((await p.textContent('#cflow li.on .lit')).includes('kube-controller-manager'), 'active step names the parts it lights up');
+  // every flow can be stepped to its end, and each step lights exactly its parts
+  const flowsOk = await p.evaluate(() => conceptFlows.every((f, i) => { setFlow(i); return f.steps.every((st, j) => { setStep(j); return $('#cflow li.on .stuck') && [...new Set([...document.querySelectorAll('.cdiagram .hl')].map(g => g.dataset.c))].sort().join() === [...st[0]].sort().join(); }); }));
+  ok(flowsOk && await p.evaluate(() => conceptFlows.length === 6 && document.querySelectorAll('#cflow .flowtabs button').length === 6), 'all six flows step through and light their parts');
+  await p.evaluate(() => { setFlow(0); setStep(2); });
   await p.click('.cdiagram .cn[data-c="etcd"]'); ok(await p.evaluate(() => !document.querySelector('.cdiagram .hl') && !$('#cdetail').hidden), 'picking a part clears the flow highlight'); await p.click('#cdetail .lessonlinks button >> nth=0'); await p.waitForSelector('.lesson h1'); ok(await p.evaluate(() => /^#lesson\/\d+-\d+$/.test(location.hash) && !dlg.open && $('#app h1').textContent.length > 0), 'lesson link opens the lesson page'); await p.goBack(); await p.waitForSelector('.cdiagram'); ok((await p.textContent('#crumb')) === 'Cluster concepts', 'Back returns from a lesson to the concepts page');
   ok(await p.evaluate(() => document.querySelectorAll('.atable tbody tr').length === conceptParts.length + conceptObjects.length), 'analogy table lists every part and object');
   // sidebar rail: collapses, widens the diagram, keeps the logo inside, survives a reload, toggles with [
