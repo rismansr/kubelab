@@ -123,7 +123,7 @@ const domains = [
         "Volume mounts",
         "The volumes field identifies the data source. A container's volumeMounts field specifies where the volume appears.",
         "Match the volume names.",
-        "kubectl describe pod writer -n lab\nkubectl exec writer -n lab -- df -h /data",
+        "kubectl apply -f writer.yaml\nkubectl describe pod writer -n lab\nkubectl exec writer -n lab -- df -h /data",
         "Mount the data PVC at /data in the writer Pod and create a test file there.",
         "kubectl exec writer -n lab -- ls /data",
         "Mounting a volume at a different path from the one the application writes to."
@@ -140,8 +140,8 @@ const domains = [
         "Pending Pods",
         "When the scheduler cannot place a Pod on a node, it records the reason in the Pod's events.",
         "Pending → events → constraints.",
-        "kubectl describe pod worker -n lab\nkubectl get events -n lab --sort-by=.metadata.creationTimestamp",
-        "The worker Pod requests more CPU than any single node can allocate. Adjust the request on the workload that owns the Pod.",
+        "kubectl describe pod -n lab -l app=worker\nkubectl get events -n lab --sort-by=.metadata.creationTimestamp",
+        "The worker Deployment's Pod requests more CPU than any single node can allocate. Adjust the request on the workload that owns the Pod.",
         "kubectl get pods -n lab -o wide",
         "Editing a Deployment-managed Pod instead of its owner's Pod template."
       ],
@@ -158,9 +158,9 @@ const domains = [
         "Node NotReady",
         "The kubelet reports node conditions to the API server. A failed service or runtime can interrupt those reports.",
         "Node → kubelet → runtime.",
-        "kubectl describe node worker-1\nsudo systemctl status kubelet\nsudo journalctl -u kubelet -n 50 --no-pager",
+        "kubectl describe node w1\nsudo systemctl status kubelet\nsudo journalctl -u kubelet -n 50 --no-pager",
         "On a lab worker where the kubelet has stopped, identify the cause and bring the service back up.",
-        "kubectl get node worker-1",
+        "kubectl get node w1",
         "Reading the client machine's journal instead of the affected node's journal."
       ]
     ]

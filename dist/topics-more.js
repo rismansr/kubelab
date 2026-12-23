@@ -58,9 +58,9 @@ const moreTopics = [
       "Taints, tolerations & node maintenance",
       "A taint repels Pods from a node unless they tolerate it. Cordon marks a node unschedulable. Drain also evicts its Pods, except DaemonSet Pods when you pass --ignore-daemonsets.",
       "Taint repels, toleration permits, drain empties.",
-      "kubectl taint nodes worker-1 dedicated=lab:NoSchedule\nkubectl taint nodes worker-1 dedicated=lab:NoSchedule-\nkubectl cordon worker-1\nkubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data\nkubectl uncordon worker-1",
+      "kubectl taint nodes w1 dedicated=lab:NoSchedule\nkubectl taint nodes w1 dedicated=lab:NoSchedule-\nkubectl cordon w1\nkubectl drain w1 --ignore-daemonsets --delete-emptydir-data\nkubectl uncordon w1",
       "Taint one worker, run a Pod that tolerates the taint and is pinned to the node, then remove the taint.",
-      "kubectl describe node worker-1 | grep -A2 Taints\nkubectl get pods -n lab -o wide",
+      "kubectl describe node w1 | grep -A2 Taints\nkubectl get pods -n lab -o wide",
       "Forgetting the trailing dash that removes a taint, or draining without --ignore-daemonsets.",
       "A toleration permits a node. It does not choose one. Add a nodeSelector to pin the Pod."
     ],
@@ -155,7 +155,7 @@ const moreTopics = [
       "kubectl top reads the Metrics API, which Metrics Server provides. If the APIService is not Available, top fails and HPAs report unknown targets.",
       "APIService Available, then top works.",
       "kubectl get apiservice v1beta1.metrics.k8s.io\nkubectl -n kube-system get deploy metrics-server\nkubectl top nodes\nkubectl top pod -n lab --sort-by=cpu",
-      "Find the busiest Pod in lab by CPU and write its name to a file.",
+      "Find the busiest Pod in lab by CPU and write its name to busiest.txt.",
       "kubectl top pod -n lab --sort-by=cpu --no-headers | head -1",
       "Reading kubectl top immediately after a start, before the first metrics sample exists.",
       "If top reports the metrics API is not available, read the metrics-server logs."
@@ -165,7 +165,7 @@ const moreTopics = [
       "A Pod can have several containers, and the previous instance of a container keeps its own log. Select the container and instance explicitly.",
       "Pod, container, instance.",
       "kubectl logs twin -c b -n lab\nkubectl logs twin --all-containers --prefix -n lab\nkubectl logs deploy/web --since=10m -n lab\nkubectl get events -n lab --field-selector type=Warning",
-      "Save only container b of a two-container Pod to a file.",
+      "Save only the logs of container b of the twin Pod to twin-b.log.",
       "kubectl logs twin -c b -n lab | head",
       "Forgetting -c on a multi-container Pod and reading the default container.",
       "kubectl logs --all-containers --prefix labels every line with its container."

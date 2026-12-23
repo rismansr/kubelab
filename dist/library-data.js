@@ -208,3 +208,254 @@ const lessonExtras = {
   '4-8': ['Ask for logs of a two-container Pod without -c and read the message.', 'When do you need --previous?'],
   '4-9': ['Add a deny-all policy, then restore access with a second policy.', 'Why can you not fix a blocked client with a deny rule?']
 };
+
+// Lab setup: what a lesson's commands assume but nothing else creates. [why, setup commands, clean-up commands].
+// Shown under the Hands-on task. The lab guide names the nodes cp1, w1 and w2; <cp1-ip> and <w1-ip> are the VM addresses.
+// docs/verification/check-invariants.js lists the lessons that need an entry; extract.js and the api-harness job run these blocks.
+const lessonSetup = {
+  '0-2': ['The commands run against overlays/dev, which does not exist yet. This builds a small base and a dev overlay in a scratch folder; run the rest of the lesson from inside it.',
+    String.raw`mkdir -p kdemo/base kdemo/overlays/dev && cd kdemo
+kubectl create deployment api --image=nginx:stable-alpine --dry-run=client -o yaml > base/api.yaml
+printf 'resources:\n- api.yaml\n' > base/kustomization.yaml
+cat > overlays/dev/kustomization.yaml <<'EOF'
+resources:
+- ../../base
+namePrefix: dev-
+namespace: lab
+replicas:
+- name: api
+  count: 2
+EOF`,
+    String.raw`kubectl delete -k overlays/dev --ignore-not-found
+cd .. && rm -rf kdemo`],
+  '0-3': ['kubeadm init reads a configuration file. This one sets only the Pod CIDR the lab uses, so a CNI installed with the same value works. Create it on cp1. kubeadm init itself only works on a VM at the s1-prepped snapshot (lab guide, step 7): on the finished lab cluster it stops at the preflight checks because the cluster already exists. kubeadm config validate works anywhere.',
+    String.raw`cat > kubeadm.yaml <<'EOF'
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+networking:
+  podSubnet: 10.244.0.0/16
+EOF
+kubeadm config validate --config kubeadm.yaml`,
+    'rm kubeadm.yaml'],
+  '0-5': ['The 3-VM lab has one control plane, so it has no shared endpoint with three backends and nothing to take out of rotation. Do the read-only part against your single API server (kubectl cluster-info shows its address). The load-balancer step needs an HA lab, which the lab guide does not build.', '', ''],
+  '0-7': ['No chart ships with the lab, so this creates a small CRD to inspect. Create a Widget from it with kubectl explain widget.spec as your guide. Nothing reconciles a Widget, because no operator is installed: that is what the Teach it back question is about. To try a real operator, install one with helm from its documentation.',
+    String.raw`kubectl apply -f - <<'EOF'
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: widgets.lab.example.com
+spec:
+  group: lab.example.com
+  scope: Namespaced
+  names: {plural: widgets, singular: widget, kind: Widget, shortNames: [wg]}
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            properties:
+              size: {type: integer}
+EOF`,
+    'kubectl delete crd widgets.lab.example.com'],
+  '0-12': ['The lab has one context, kubernetes-admin@kubernetes. This adds a second one named lab that points at the same cluster, so there is something to switch to.',
+    String.raw`kubectl config set-context lab \
+  --cluster="$(kubectl config view --minify -o jsonpath='{.contexts[0].context.cluster}')" \
+  --user="$(kubectl config view --minify -o jsonpath='{.contexts[0].context.user}')"
+kubectl config get-contexts`,
+    String.raw`kubectl config use-context kubernetes-admin@kubernetes
+kubectl config set-context --current --namespace=default
+kubectl config delete-context lab`],
+  '1-1': ['Creates the worker Pod with a node selector for disk=ssd. It stays Pending until a node carries that label, which is your task.',
+    String.raw`kubectl apply -n lab -f - <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: worker
+spec:
+  nodeSelector: {disk: ssd}
+  containers:
+  - name: app
+    image: nginx:stable
+EOF
+kubectl get pod worker -n lab`,
+    String.raw`kubectl delete pod worker -n lab
+kubectl label node w1 disk-`],
+  '2-6': ['Creates the api Service and the client Pod (role=client) that the policy is written for. Policies need a CNI that enforces them (Calico in the lab).',
+    String.raw`kubectl apply -n lab -f - <<'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: api}
+  template:
+    metadata:
+      labels: {app: api}
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:stable
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: {app: api}
+  ports:
+  - port: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  labels: {role: client}
+spec:
+  containers:
+  - name: busybox
+    image: busybox:1.36
+    command: ["sleep", "86400"]
+EOF
+kubectl rollout status deploy/api -n lab
+kubectl wait --for=condition=Ready pod/client -n lab --timeout=120s`,
+    String.raw`kubectl delete netpol client-egress -n lab --ignore-not-found
+kubectl delete pod client -n lab
+kubectl delete svc,deploy api -n lab
+kubectl label namespace lab team-`],
+  '3-1': ['Needs the data claim from the PersistentVolumeClaims lesson (created here only if it is missing) and a Pod manifest to edit. writer.yaml has no volume yet: add a volumes entry for the claim and a volumeMounts entry at /data, then apply it.',
+    String.raw`kubectl get pvc data -n lab >/dev/null 2>&1 || kubectl apply -n lab -f - <<'EOF'
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+EOF
+kubectl run writer --image=busybox:1.36 -n lab --dry-run=client -o yaml --command -- sleep 86400 > writer.yaml`,
+    String.raw`kubectl delete pod writer -n lab --ignore-not-found
+rm -f writer.yaml`],
+  '3-3': ['The PV is a hostPath volume, so its directory must exist on the node a Pod lands on. The PV and claim manifests are on the YAML examples page (Static PV & PVC).',
+    String.raw`for ip in <cp1-ip> <w1-ip> <w2-ip>; do ssh lab@$ip 'sudo mkdir -p /mnt/cka-lab'; done`,
+    String.raw`kubectl delete pvc data-static -n lab --ignore-not-found
+kubectl delete pv lab-pv --ignore-not-found
+for ip in <cp1-ip> <w1-ip> <w2-ip>; do ssh lab@$ip 'sudo rmdir /mnt/cka-lab'; done`],
+  '4-0': ['Creates a worker Deployment whose Pod asks for 64 CPUs, more than any lab node has, so its Pod stays Pending. The Pod name is worker-<hash>, so the commands select it by label.',
+    String.raw`kubectl apply -n lab -f - <<'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: worker}
+  template:
+    metadata:
+      labels: {app: worker}
+    spec:
+      containers:
+      - name: app
+        image: nginx:stable
+        resources:
+          requests: {cpu: "64"}
+EOF
+kubectl get pods -n lab -l app=worker`,
+    'kubectl delete deployment worker -n lab'],
+  '4-1': ['Needs the web Deployment from the Deployments & rollouts lesson. This overrides its command with one that exits at once, so the Pods go into CrashLoopBackOff.',
+    String.raw`kubectl patch deployment web -n lab --patch '{"spec":{"template":{"spec":{"containers":[{"name":"nginx","command":["sh","-c","echo starting; exit 1"]}]}}}}'
+kubectl get pods -n lab -l app=web`,
+    'kubectl rollout undo deploy/web -n lab   # only if you gave up on the fix; after the fix it would bring the fault back'],
+  '4-2': ['Stops the kubelet on w1. After about 40 seconds the node reports NotReady. The commands on the node run over ssh to the VM (lab user, as in the lab guide).',
+    String.raw`ssh lab@<w1-ip> 'sudo systemctl stop kubelet'
+kubectl get nodes   # repeat until w1 shows NotReady`,
+    String.raw`ssh lab@<w1-ip> 'sudo systemctl start kubelet'`],
+  '4-3': ['Breaks the --client-ca-file path in the API server manifest on cp1, after saving the original outside the manifests folder (the kubelet runs everything inside it). kubectl stops answering within a minute, so find the error on cp1 with crictl, as the lesson says.',
+    String.raw`ssh lab@<cp1-ip> "sudo cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.orig && sudo sed -i 's#--client-ca-file=/etc/kubernetes/pki/ca.crt#--client-ca-file=/etc/kubernetes/pki/ca.crtx#' /etc/kubernetes/manifests/kube-apiserver.yaml"`,
+    String.raw`ssh lab@<cp1-ip> 'sudo cp /root/kube-apiserver.yaml.orig /etc/kubernetes/manifests/kube-apiserver.yaml && sudo rm /root/kube-apiserver.yaml.orig'`],
+  '4-6': ['Breaks the kubeconfig path in the scheduler manifest on cp1 (the original is saved outside the manifests folder), then starts a Pod named probe, which stays Pending because nothing schedules it.',
+    String.raw`ssh lab@<cp1-ip> "sudo cp /etc/kubernetes/manifests/kube-scheduler.yaml /root/kube-scheduler.yaml.orig && sudo sed -i 's#--kubeconfig=/etc/kubernetes/scheduler.conf#--kubeconfig=/etc/kubernetes/scheduler.cnf#' /etc/kubernetes/manifests/kube-scheduler.yaml"
+sleep 20
+kubectl run probe -n lab --image=nginx:stable-alpine --restart=Never`,
+    String.raw`ssh lab@<cp1-ip> 'sudo cp /root/kube-scheduler.yaml.orig /etc/kubernetes/manifests/kube-scheduler.yaml && sudo rm /root/kube-scheduler.yaml.orig'
+kubectl delete pod probe -n lab --ignore-not-found`],
+  '4-8': ['Creates the twin Pod: two containers, a and b, that each print a line every five seconds.',
+    String.raw`kubectl apply -n lab -f - <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: twin
+spec:
+  containers:
+  - name: a
+    image: busybox:1.36
+    command: ["sh", "-c", "while true; do echo from-a; sleep 5; done"]
+  - name: b
+    image: busybox:1.36
+    command: ["sh", "-c", "while true; do echo from-b; sleep 5; done"]
+EOF
+kubectl wait --for=condition=Ready pod/twin -n lab --timeout=120s`,
+    String.raw`kubectl delete pod twin -n lab
+rm -f twin-b.log`],
+  '4-9': ['Creates the api Service and the client Pod (role=client), then a deny-all policy that blocks all traffic in the namespace. Needs a CNI that enforces policies (Calico in the lab).',
+    String.raw`kubectl apply -n lab -f - <<'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: api}
+  template:
+    metadata:
+      labels: {app: api}
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:stable
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: {app: api}
+  ports:
+  - port: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  labels: {role: client}
+spec:
+  containers:
+  - name: busybox
+    image: busybox:1.36
+    command: ["sleep", "86400"]
+EOF
+kubectl rollout status deploy/api -n lab
+kubectl wait --for=condition=Ready pod/client -n lab --timeout=120s
+kubectl apply -n lab -f - <<'EOF'
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+EOF`,
+    String.raw`kubectl delete netpol -n lab --all
+kubectl delete pod client -n lab
+kubectl delete svc,deploy api -n lab`]
+};

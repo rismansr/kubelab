@@ -24,7 +24,7 @@ If the saved data is damaged or the browser blocks storage, the app still opens 
 | `dist/study.js` | Quiz and flashcards, documentation lookup, evidence cases, error lookup page, debriefs, weak-spot draw, competency coverage, daily task, backup data, service worker registration |
 | `dist/quiz-data.js`, `dist/evidence-data.js` | Questions (spaced repetition ids `q001`…) and "Read the evidence" cases. Ids are stored in the learner's browser: never reuse one |
 | `dist/debrief-data.js` | One debrief per mock task, shown after grading, never while the exam runs |
-| `dist/library-data.js` | Documentation lookups, error guide, glossary, incidents, release changes, competencies, and each lesson's "Break it" and "Teach it back" |
+| `dist/library-data.js` | Documentation lookups, error guide, glossary, incidents, release changes, competencies, each lesson's "Break it" and "Teach it back", and the "Lab setup" blocks for lessons that need a file, a Pod or a fault |
 | `dist/sw.js`, `dist/manifest.webmanifest`, `dist/icons/` | Install and offline use. The worker fetches from the network first, so a deploy needs no cache version bump. Add new scripts to its file list |
 | `dist/concepts.js` | "Cluster concepts" page (`#how-it-works`): clickable cluster diagram, step-through flows, and analogies (everyday life, and vendor-neutral IT terms that pair AWS, Azure and Google Cloud) for each part |
 | `dist/local-edits.js` | Migration of lesson/YAML edits saved by older versions |
