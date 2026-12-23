@@ -3,7 +3,7 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 const D = path.resolve(__dirname, '../../dist') + '/';
 const ctx = { crypto: require('crypto').webcrypto, console }; vm.createContext(ctx);
 vm.runInContext(['data.js', 'extra.js', 'topics-more.js', 'exam.js', 'exam-extra.js', 'concepts.js', 'quiz-data.js', 'debrief-data.js', 'evidence-data.js', 'library-data.js'].map(f => fs.readFileSync(D + f, 'utf8')).join('\n') +
-  ';globalThis.o={concepts,conceptParts,conceptObjects,conceptFlows,domains,examCases,examChecks,examMeta,allocation,examNeedsNode,targetVersion,manifests,yamlNames,yamlNotes,quizBank,taskDebrief,evidenceCases,lessonExtras,competencies,errorGuide,incidents,releaseNotes,docDrills,glossary}', ctx);
+  ';globalThis.o={concepts,conceptParts,conceptObjects,conceptFlows,domains,examCases,examChecks,examMeta,allocation,examNeedsNode,targetVersion,manifests,yamlNames,yamlNotes,quizBank,taskDebrief,evidenceCases,lessonExtras,lessonSetup,competencies,errorGuide,incidents,releaseNotes,docDrills,glossary}', ctx);
 const o = ctx.o; let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 const total = o.allocation.reduce((a, b) => a + b, 0);
@@ -45,6 +45,21 @@ const noDebrief = [...taskTitles].filter(t => !(o.taskDebrief[t] && o.taskDebrie
 ok(noDebrief.length === 0 && Object.keys(o.taskDebrief).every(t => taskTitles.has(t)), 'every mock task has a debrief, and no debrief is orphaned' + list(noDebrief));
 ok(uniq(o.evidenceCases.map(x => x.id)) && o.evidenceCases.every(x => /^e\d\d$/.test(x.id) && has.has(x.l) && x.o.length === 4 && x.ev && x.q && x.w), 'every evidence case has 4 options and an existing lesson');
 ok(lessonIds.every(id => o.lessonExtras[id] && o.lessonExtras[id].length === 2) && Object.keys(o.lessonExtras).length === lessonIds.length, 'every lesson has a "Break it" and a "Teach it back" prompt');
+// Lessons must not assume files, objects or faults that nothing creates. These need a "Lab setup" block (library-data.js).
+const NEEDS_SETUP = ['0-2', '0-3', '0-5', '0-7', '0-12', '1-1', '2-6', '3-1', '3-3', '4-0', '4-1', '4-2', '4-3', '4-6', '4-8', '4-9'];
+const setupOk = id => { const s = o.lessonSetup[id]; return Array.isArray(s) && s.length === 3 && s.every(x => typeof x === 'string') && s[0].trim().length > 0; };
+ok(NEEDS_SETUP.every(setupOk) && Object.keys(o.lessonSetup).every(id => has.has(id) && setupOk(id)), 'lessons that need a file, a Pod or a fault carry a Lab setup block' + list(NEEDS_SETUP.filter(id => !setupOk(id))));
+const lessonsText = o.domains.flatMap((d, g) => d[4].map((t, i) => ({ id: g + '-' + i, t })));
+ok(!lessonsText.some(l => l.t.some(x => x.includes('worker-1'))), 'lessons use the lab node names (cp1, w1, w2), not worker-1');
+// A relative file or directory named in a lesson's commands (-f, --config, -k, kustomize) must appear in that lesson's setup.
+// A Pod the lesson addresses by name must be created there too (dns-test comes from the YAML page and the prepare panel).
+const unmade = lessonsText.flatMap(({ id, t }) => {
+  const cmd = t[3] + '\n' + t[5], setup = (o.lessonSetup[id] || ['', '', ''])[1], out = [];
+  for (const m of cmd.matchAll(/(?:\s-f|\s-k|--config|kustomize)\s+([\w][\w./-]*)/g)) if (!/^(https?:|-)/.test(m[1]) && !setup.includes(m[1])) out.push(id + ' ' + m[1]);
+  for (const n of ['worker', 'writer', 'twin', 'client', 'api']) if (new RegExp('(?<![\\w=-])' + n + '(?![\\w-])').test(cmd) && !new RegExp('(name|app): ' + n + '\\b|run ' + n + '\\b').test(setup)) out.push(id + ' ' + n);
+  return out;
+});
+ok(unmade.length === 0, 'every file and named Pod a lesson command uses is created by its Lab setup' + list(unmade));
 const badC = o.competencies.filter(c => !(c[2].length && c[2].every(t => taskTitles.has(t)) && c[3].length && c[3].every(l => has.has(l)))).map(c => c[1]);
 const csvRows = fs.readFileSync(path.resolve(__dirname, '../cka-coverage.csv'), 'utf8').trim().split('\n').length - 1;
 ok(badC.length === 0 && o.competencies.length === csvRows, 'the coverage view lists the ' + csvRows + ' competencies of cka-coverage.csv with existing tasks and lessons' + list(badC));

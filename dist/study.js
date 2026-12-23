@@ -266,6 +266,12 @@ function todayPanel() {
 }
 
 // ---- Lesson additions
+// Files and objects a lesson's commands assume (lessonSetup, library-data.js), shown under the Hands-on task.
+function labSetup(id) {
+  const s = lessonSetup[id];
+  if (!s) return '';
+  return '<div class="callout labsetup"><h3>Lab setup</h3><p>' + esc(s[0]) + '</p>' + (s[1] ? '<pre>' + esc(s[1]) + '</pre>' : '') + (s[2] ? '<details><summary>Clean up afterwards</summary><pre>' + esc(s[2]) + '</pre></details>' : '') + '</div>';
+}
 function lessonMore(id) {
   const x = lessonExtras[id];
   return x ? '<h2>Break it</h2><p>' + esc(x[0]) + ' <small>Use a lab cluster you can rebuild, and undo the change afterwards.</small></p><h2>Teach it back</h2><p>Answer out loud, as if to a colleague: ' + esc(x[1]) + '</p>' : '';

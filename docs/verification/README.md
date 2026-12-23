@@ -9,6 +9,7 @@ Reproduces the evidence in `../cka-review.md`. Nothing here changes `dist/`.
 | `sandbox.sh` | Starts an API-only Kubernetes (etcd + kube-apiserver, RBAC on) with fake nodes, a default StorageClass, Gateway API CRDs, kube-dns and kubeadm-config |
 | `solve-and-check.sh` | Runs the **generated** check script before and after one reference solution per task; every outcome must go FAIL → PASS |
 | `solve-and-check.sh` (`RUNTIME=1`) | Same comparison on a real kind cluster: no `STATIC`, ssh emulated with `docker exec`, real node names, `break.sh` faults injected first. Run by the `kind` CI job |
+| `lesson-setup-check.sh` | Runs each lesson's "Lab setup" block that needs no ssh (`extract.js` writes them to `out/lesson-setup/`) in the API-only sandbox: setup, a check that it produced what the lesson uses, clean-up, and that nothing is left in `lab`. The manifests inside the blocks are validated with the lesson YAML |
 | `ci-changes.sh` | Decides which CI jobs a change needs: `app` (static + API harness), `exam` (kind), `lab` (lab shellcheck) |
 | `ui-smoke.js` | Headless Chromium walk through prepare → start → submit → import results → history, with and without node access |
 | `results/*.txt` | Output of the runs (2026-12-09, Kubernetes v1.37.4) |

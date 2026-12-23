@@ -15,7 +15,7 @@ const additions = [
       "Node upgrades & maintenance",
       "A kubeadm upgrade updates control plane components and cluster configuration. Draining a node evicts eligible workloads before maintenance.",
       "Plan → upgrade kubeadm → apply/node → drain → upgrade kubelet → uncordon.",
-      "sudo kubeadm upgrade plan\nsudo apt-mark unhold kubeadm\nsudo apt-get install -y kubeadm=<target-version>\nsudo apt-mark hold kubeadm\nsudo kubeadm upgrade apply v<target-version>   # first control-plane node only\nsudo kubeadm upgrade node   # every other node\nkubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data\nsudo apt-mark unhold kubelet kubectl\nsudo apt-get install -y kubelet=<target-version> kubectl=<target-version>\nsudo apt-mark hold kubelet kubectl\nsudo systemctl daemon-reload\nsudo systemctl restart kubelet\nkubectl uncordon worker-1",
+      "sudo kubeadm upgrade plan\nsudo apt-mark unhold kubeadm\nsudo apt-get install -y kubeadm=<target-version>\nsudo apt-mark hold kubeadm\nsudo kubeadm upgrade apply v<target-version>   # first control-plane node only\nsudo kubeadm upgrade node   # every other node\nkubectl drain w1 --ignore-daemonsets --delete-emptydir-data\nsudo apt-mark unhold kubelet kubectl\nsudo apt-get install -y kubelet=<target-version> kubectl=<target-version>\nsudo apt-mark hold kubelet kubectl\nsudo systemctl daemon-reload\nsudo systemctl restart kubelet\nkubectl uncordon w1",
       "Upgrade a kubeadm lab cluster by one minor version using the documented package sequence. Start with the first control plane node, then upgrade the remaining nodes.",
       "kubectl get nodes\nkubectl get --raw=/readyz",
       "Running kubeadm upgrade apply on a worker or forcing an eviction blocked by a PDB.",
@@ -26,7 +26,7 @@ const additions = [
       "A shared API endpoint allows clients to reach multiple control plane nodes. An etcd quorum requires a majority of members.",
       "Stable endpoint + majority quorum.",
       "kubectl get --raw='/readyz?verbose'\nkubectl get pods -n kube-system -l component=etcd -o wide",
-      "In an HA lab with a load balancer and three control plane nodes, identify the shared endpoint. Take one backend out of rotation and verify that the API still responds.",
+      "Identify the endpoint that kubectl uses to reach the API server and check that it is ready. In an HA lab with a load balancer and three control plane nodes, also take one backend out of rotation and verify that the API still responds.",
       "kubectl cluster-info\nkubectl get --raw=/readyz\nkubectl get nodes -l node-role.kubernetes.io/control-plane",
       "Using a single node address as the client endpoint or assuming a two-member etcd cluster can lose a member and keep quorum.",
       "Check load balancer backend health and etcd quorum before changing control plane components."
@@ -37,7 +37,7 @@ const additions = [
       "CNI for networking, CSI for storage, CRI for runtime.",
       "kubectl get daemonset -A\nkubectl get csidrivers,csinodes\nsudo crictl info\nsudo ls /etc/cni/net.d",
       "Inspect your lab cluster and a node. Identify the network plugin, container runtime, and any installed CSI driver.",
-      "kubectl get node worker-1 -o jsonpath='{.status.nodeInfo.containerRuntimeVersion}'\nkubectl get storageclass",
+      "kubectl get node w1 -o jsonpath='{.status.nodeInfo.containerRuntimeVersion}'\nkubectl get storageclass",
       "Assuming every CNI plugin enforces NetworkPolicy.",
       "Use the first reported error. A sandbox failure points toward the runtime or CNI. A mount failure points toward the PVC or CSI."
     ],
@@ -46,8 +46,8 @@ const additions = [
       "A CRD registers a new resource type with the API. An operator reconciles the custom resources it watches.",
       "The CRD defines. The operator reconciles.",
       "kubectl get crd\nkubectl api-resources\nhelm list -A",
-      "Install an operator from the supplied chart in your lab. Inspect its CRD, create a sample custom resource from its documentation, and check its status.",
-      "kubectl get crd <crd-name>\nkubectl rollout status deployment/<operator> -n <namespace>",
+      "Inspect a CRD in your lab, create a sample custom resource from it, and check its status. With an operator installed from its Helm chart the resource would also get a status.",
+      "kubectl get crd widgets.lab.example.com\nkubectl get widgets -n lab\nkubectl explain widget.spec",
       "Deleting a CRD during troubleshooting also deletes its associated custom resources.",
       "Use kubectl explain on the registered resource. Check operator logs if its status stops changing."
     ],
@@ -152,8 +152,8 @@ const additions = [
       "A static PV registers an existing volume. Binding requires compatible capacity, storage class, and access mode. Retain preserves the backing storage for manual recovery.",
       "Match size, mode, and class.",
       "kubectl get pv,pvc -n lab\nkubectl explain pv.spec.persistentVolumeReclaimPolicy",
-      "Using the supplied lab volume, create a 1Gi PV with the Retain policy and bind a 1Gi PVC to it.",
-      "kubectl get pvc data -n lab -o wide\nkubectl describe pv lab-pv",
+      "Create a 1Gi hostPath PV named lab-pv with the Retain policy (the Static PV & PVC example has the manifest) and bind a 1Gi PVC to it.",
+      "kubectl get pvc data-static -n lab -o wide\nkubectl describe pv lab-pv",
       "Assuming ReadWriteOnce means only one Pod can mount the volume. It limits read-write mounts to one node.",
       "Set storageClassName to an empty string on both a classless PV and its PVC to prevent default StorageClass assignment."
     ]
@@ -336,7 +336,7 @@ const examGuide = `
 </section>
 <section class="panel">
 <h2>Prepare your lab cluster</h2>
-<p>Create the <code>lab</code> namespace and apply only the <code>dns-test</code> Pod from the YAML examples. The first Workloads lesson creates the <code>web</code> Deployment and the first Networking lesson creates its Service, so do not apply those two manifests as well (it fails with <code>AlreadyExists</code>). Later lessons assume both exist. Use a fresh lab cluster or namespace for exercises that reuse the same resource names. Use separate kubeadm VMs for installation, upgrade, high availability, and recovery practice.</p>
+<p>Create the <code>lab</code> namespace and apply only the <code>dns-test</code> Pod from the YAML examples. The first Workloads lesson creates the <code>web</code> Deployment and the first Networking lesson creates its Service, so do not apply those two manifests as well (it fails with <code>AlreadyExists</code>). Later lessons assume both exist. Lessons whose commands need a file, a Pod or a fault that nothing else creates show a <strong>Lab setup</strong> block under the Hands-on task, with a clean-up. The lab nodes are <code>cp1</code>, <code>w1</code> and <code>w2</code>. Use a fresh lab cluster or namespace for exercises that reuse the same resource names. Use separate kubeadm VMs for installation, upgrade, high availability, and recovery practice.</p>
 <pre>kubectl config get-contexts
 kubectl config current-context
 kubectl get nodes

@@ -72,7 +72,7 @@ jobs:
       - name: Strict schema validation against the pinned Kubernetes minor
         run: kubernetes-validate --strict -k "$K8S_MINOR" out/yaml/*.yaml
       - name: shellcheck generated scripts and the harness
-        run: shellcheck -S warning out/setup-all.sh out/check-all.sh out/setup-20.sh out/check-20.sh out/cleanup.sh docs/verification/solve-and-check.sh docs/verification/sandbox.sh docs/verification/ci-changes.sh
+        run: shellcheck -S warning out/setup-all.sh out/check-all.sh out/setup-20.sh out/check-20.sh out/cleanup.sh out/lesson-setup/*.sh docs/verification/lesson-setup-check.sh docs/verification/solve-and-check.sh docs/verification/sandbox.sh docs/verification/ci-changes.sh
       - name: UI smoke test
         run: |
           # no --with-deps: the runner image already has Chrome's system libraries, and on ubuntu-26.04 image
@@ -101,7 +101,7 @@ jobs:
           for b in kubectl kube-apiserver kubeadm; do curl -fsSLo $b "https://dl.k8s.io/release/${K8S_VERSION}/bin/linux/amd64/$b" && chmod +x $b; done
           curl -fsSL "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz" | tar xz --strip-components=1 "etcd-${ETCD_VERSION}-linux-amd64/etcd"
           curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar xz --strip-components=1 linux-amd64/helm
-      - name: API-only sandbox, setup, generated checks before/after reference solutions
+      - name: API-only sandbox, setup, generated checks before/after reference solutions, lesson Lab setup blocks
         run: |
           export PATH="$HOME/tools:$PATH"
           mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"
@@ -110,6 +110,9 @@ jobs:
           OUT="$RUNNER_TEMP/out" node "$GITHUB_WORKSPACE/docs/verification/extract.js"
           bash "$RUNNER_TEMP/out/setup-all.sh" lab
           bash "$GITHUB_WORKSPACE/docs/verification/solve-and-check.sh" "$RUNNER_TEMP/out/check-all.sh" cka-test0001 lab
+          # each lesson's Lab setup and clean-up (the ones that need no ssh), in a fresh directory, against the same sandbox
+          mkdir -p "$RUNNER_TEMP/l" && cd "$RUNNER_TEMP/l"
+          bash "$GITHUB_WORKSPACE/docs/verification/lesson-setup-check.sh" "$RUNNER_TEMP/out" "$GITHUB_WORKSPACE"
   kind:
     # ~10 min: only on manual/monthly runs, or on a PR whose generated exam scripts, kind harness or this
     # workflow changed (docs/verification/ci-changes.sh). Never on push: the PR run gates the merge.

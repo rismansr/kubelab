@@ -168,3 +168,5 @@ button.opt{display:block}button.opt:disabled{opacity:1;cursor:default}
 .cov{list-style:none;padding:0}.cov li{display:flex;gap:var(--sp-3);margin:var(--sp-3) 0}.cov small{display:block;color:var(--text-2)}.cov b{width:14px;flex:none;color:var(--text-2)}.cov b.ok{color:var(--ok)}.cov b.warn{color:var(--warn)}
 .preview{width:100%;border-collapse:collapse;margin:var(--sp-3) 0;font-size:var(--fs-s)}.preview th,.preview td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 .today h3{font-size:var(--fs-s);margin:var(--sp-3) 0 var(--sp-1);color:var(--text-2)}
+
+.labsetup h3{margin:0 0 6px;font-size:var(--fs-m)}.labsetup p{margin:0 0 8px}.labsetup pre{margin:8px 0}.labsetup summary{cursor:pointer;font-weight:600;padding:4px 0}
