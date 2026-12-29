@@ -96,7 +96,7 @@ function chips() {
   const withLeft = t => (t === 'time is up' ? t : t + ' left');
   const shown = [
     setChip('#chipsim', sim && page !== P.mocks ? 'Quick mock · ' + withLeft(sim) : ''),
-    setChip('#chipexam', exam && page !== P.fullMock ? 'Full exam · ' + withLeft(exam) : ''),
+    setChip('#chipexam', exam && page !== P.fullMock ? 'Full mock · ' + withLeft(exam) : ''),
     setChip('#chiptimer', drill && page !== P.overview ? 'Drill · ' + drill : ''),
   ];
   const bar = $('#chipbar');

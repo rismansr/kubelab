@@ -1475,8 +1475,9 @@ label.check {
 }
 .questiongrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 6px;
+  max-width: 760px;
   margin: 16px 0 10px;
 }
 .qnum {
@@ -1532,6 +1533,11 @@ label.check {
 @media (max-width: 900px) {
   .startgrid {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 750px) {
+  .questiongrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 

@@ -5,7 +5,7 @@ const QUICK_MINUTES = 30;
 function mocksPage() {
   if (state.exam && !state.sim) {
     const phase = { active: 'running', review: 'waiting for your self-assessment' }[state.exam.phase] || 'being prepared';
-    return `<section class="panel"><h2>Full exam in progress</h2><p>A full CKA mock exam is ${phase}. Finish it before starting another mock exam.</p><button class="primary" onclick="go(${P.fullMock})">Go to full exam</button></section>`; // no history here: its debriefs hold solutions
+    return `<section class="panel"><h2>Full mock in progress</h2><p>A full mock exam is ${phase}. Finish it before starting another mock exam.</p><button class="primary" onclick="go(${P.fullMock})">Go to full exam</button></section>`; // no history here: its debriefs hold solutions
   }
   return state.sim ? quickMockView() + historyPanel() : mockStart() + coveragePanel() + historyPanel();
 }

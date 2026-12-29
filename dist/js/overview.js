@@ -40,7 +40,7 @@ function nextStep(r, started) {
   if (state.exam && state.exam.phase === 'active')
     return {
       context: 'Mock exam in progress',
-      title: 'Full exam: <span data-clock="exam"></span> left',
+      title: 'Full mock: <span data-clock="exam"></span> left',
       text: `<p>${Object.values(state.exam.completed || {}).filter(Boolean).length} of ${state.exam.order.length} tasks marked complete. The timer keeps running while you look around.</p>`,
       actions: `<button class="primary" id="nextbtn" onclick="go(${P.fullMock})">Back to the full exam</button>`,
     };

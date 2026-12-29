@@ -73,6 +73,7 @@ function beginExam() {
   e.end = Date.now() + FULL_MINUTES * 60000;
   save();
   render();
+  scrollTo(0, 0);
 }
 function discardExam() {
   modal(
@@ -86,7 +87,7 @@ function examTick() {
   if (e?.phase !== 'active') return;
   const left = Math.ceil((e.end - Date.now()) / 1000);
   if (left <= 0) {
-    timeUp('Full exam time expired');
+    timeUp('Full mock time expired');
     lockExam('Time expired');
     return;
   }
@@ -140,7 +141,7 @@ function examView(e) {
   const reasons = { Dikumpulkan: 'Submitted', 'Waktu habis': 'Time expired' }; // stored by the first, Indonesian version
   const setup = `export NS=${ns}\nkubectl config set-context --current --namespace="$NS"\ncd "$LAB_ROOT/${e.key}/${ns}"`;
   const work = `<div class="tools"><button onclick="examToggle('completed')">${e.completed[i] ? '✓ Complete' : 'Mark complete'}</button><button onclick="examToggle('flags')">${e.flags[i] ? '⚑ Flagged' : '⚐ Flag for review'}</button></div>`;
-  return `<section class="exam"><div class="exambar"><h2>${review ? 'Review · ' + esc(reasons[e.reason] || e.reason) : 'Full CKA mock exam'}</h2>${review ? '' : '<strong id="examclock" class="examtime" role="timer" aria-label="Exam time remaining"></strong>'}</div><div class="questiongrid">${e.order.map((_, j) => number(j)).join('')}</div><p class="sub">✓ Complete &nbsp; ⚑ Flagged for review</p>${review && i === 0 ? gradingPanel(e) : ''}<p class="ey">Task ${i + 1} of ${e.order.length} · ${points.toFixed(1)} points${examNeedsNode(title) ? ' · node access' : ''}</p><h2>${esc(title)}</h2><p class="task">${esc(title === 'Kubeadm bootstrap plan' ? text : qualify(text))}</p>${term(setup)}${
+  return `<section class="exam"><div class="exambar"><h2>${review ? 'Review · ' + esc(reasons[e.reason] || e.reason) : 'Time remaining'}</h2>${review ? '' : '<strong id="examclock" class="examtime" role="timer" aria-label="Exam time remaining"></strong>'}</div><div class="questiongrid">${e.order.map((_, j) => number(j)).join('')}</div><p class="sub">✓ Complete &nbsp; ⚑ Flagged for review</p>${review && i === 0 ? gradingPanel(e) : ''}<p class="ey">Task ${i + 1} of ${e.order.length} · ${points.toFixed(1)} points${examNeedsNode(title) ? ' · node access' : ''}</p><h2>${esc(title)}</h2><p class="task">${esc(title === 'Kubeadm bootstrap plan' ? text : qualify(text))}</p>${term(setup)}${
     review
       ? rubric(e, i, points, [first, second].map(qualify), qualify(verify).replaceAll('$GROUP', e.key + '.lab.example')) +
         debriefHtml(title, ns)
