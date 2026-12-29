@@ -6,7 +6,7 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   const errs = []; p.on('console', m => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', e => errs.push('pageerror: ' + e.message));
   const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) process.exitCode = 1; };
   await p.goto(BASE + '/#overview'); await p.waitForSelector('h1');
-  ok((await p.textContent('.nb')).includes('Kubernetes v1.37.4'), 'overview shows validated version');
+  ok((await p.textContent('#app .ver')).includes('Kubernetes v1.37.4'), 'overview shows validated version');
   // overview adapts to progress: first visit, mid-study, exam week (weakest domain's lesson in view on a phone)
   ok(/Start with/.test(await p.textContent('.nb h1')) && await p.locator('#nextbtn').count() === 1, 'overview first visit names where to start');
   await p.evaluate(() => { state.levels = { '0-0': 1 }; render(); }); ok(/Continue:/.test(await p.textContent('#nextbtn')), 'overview mid-study offers the in-progress lesson');
