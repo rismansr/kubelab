@@ -179,6 +179,11 @@ jobs:
           kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
           kubectl -n kube-system patch deploy metrics-server --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
           kubectl wait --for=condition=Ready nodes --all --timeout=300s
+          # the same Gateway API kinds as the sandbox, so the objects of the Gateway tasks are created and checked for real;
+          # there is no controller behind them, so their status outcomes stay unproven (KNOWN_UNPROVEN below)
+          for r in gateways gatewayclasses httproutes; do
+            kubectl apply --server-side -f "https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.4.0/config/crd/standard/gateway.networking.k8s.io_$r.yaml"
+          done
           # the kind node image has no sudo, no etcdctl and no etcdutl: add them so ssh-style commands work unchanged
           for n in $(kind get nodes); do
             docker exec "$n" bash -c 'printf "#!/bin/sh\nexec \"\$@\"\n" > /usr/local/bin/sudo; chmod +x /usr/local/bin/sudo'
