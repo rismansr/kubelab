@@ -21,7 +21,12 @@ const docDrills = [
   ['d15', 'Find a RoleBinding example that grants a ClusterRole in one namespace.', 'Using RBAC Authorization', 'reference/access-authn-authz/rbac/#rolebinding-and-clusterrolebinding'],
   ['d16', 'You need a HorizontalPodAutoscaler manifest and its behaviour.', 'Horizontal Pod Autoscaling', 'concepts/workloads/autoscaling/horizontal-pod-autoscale/'],
   ['d17', 'Find where static Pod manifests are configured.', 'Create static Pods', 'tasks/configure-pod-container/static-pod/#static-pod-creation'],
-  ['d18', 'You need the kubectl one-liners for output formats and sorting.', 'kubectl Quick Reference', 'reference/kubectl/quick-reference/#formatting-output']
+  ['d18', 'You need the kubectl one-liners for output formats and sorting.', 'kubectl Quick Reference', 'reference/kubectl/quick-reference/#formatting-output'],
+  ['d19', 'Find how to change the package repository to another minor version.', 'Changing The Kubernetes Package Repository', 'tasks/administer-cluster/kubeadm/change-package-repository/'],
+  ['d20', 'You need an example of a sidecar as a restartable init container.', 'Sidecar Containers', 'concepts/workloads/pods/sidecar-containers/'],
+  ['d21', 'Find how to debug a Pod whose image has no shell.', 'Debug Running Pods', 'tasks/debug/debug-application/debug-running-pod/#ephemeral-container'],
+  ['d22', 'You need the YAML of a slower scale-down for an HPA.', 'Horizontal Pod Autoscaling', 'concepts/workloads/autoscaling/horizontal-pod-autoscale/#configurable-scaling-behavior'],
+  ['d23', 'Find an example of a volume with several sources.', 'Projected Volumes', 'concepts/storage/projected-volumes/']
 ];
 
 // Error lookup. re matches pasted text (case-insensitive); l is the lesson to read.
@@ -51,7 +56,7 @@ const errorGuide = [
   { id: 'dns', title: 'Name resolution fails', re: "nxdomain|server can't find|could not resolve host|temporary failure in name resolution|bad address", cause: 'Wrong name or namespace, CoreDNS down, or egress to port 53 blocked.', fix: 'kubectl get pods -n kube-system -l k8s-app=kube-dns\nkubectl exec <pod> -- cat /etc/resolv.conf\nkubectl exec <pod> -- nslookup <service>.<namespace>', l: '2-1' },
   { id: 'timeout', title: 'Connection timed out between Pods', re: '(connection|operation|download) timed out|i/o timeout', cause: 'Traffic is dropped, often by a NetworkPolicy, or a node network problem.', fix: 'kubectl get netpol -A\nkubectl describe netpol -n <ns>\nkubectl get pods -o wide --show-labels', l: '4-9' },
   { id: 'refused-svc', title: "Connection refused through a Service", re: "can't connect to remote host.*refused|curl: \\(7\\)", cause: 'targetPort does not match the listening port, or the process listens on 127.0.0.1 only.', fix: 'kubectl describe svc <svc>\nkubectl get endpointslice -l kubernetes.io/service-name=<svc>\nkubectl exec <pod> -- netstat -ltn', l: '4-5' },
-  { id: 'metrics', title: 'Metrics API not available', re: 'metrics api not available|metrics not available|failedgetresourcemetric', cause: 'Metrics Server is missing or unhealthy.', fix: 'kubectl get apiservice v1beta1.metrics.k8s.io\nkubectl -n kube-system logs deploy/metrics-server', l: '4-7' },
+  { id: 'metrics', title: 'Metrics API not available', re: 'metrics api not available|metrics not available|failedgetresourcemetric', cause: 'Metrics Server is missing or unhealthy.', fix: 'kubectl get apiservice | grep metrics\nkubectl -n kube-system logs deploy/metrics-server', l: '4-7' },
   { id: 'missingrequest', title: 'HPA: missing request for cpu', re: 'missing request for (cpu|memory)', cause: 'Utilization targets need a request on every container.', fix: 'kubectl set resources deploy/<name> --requests=cpu=100m', l: '1-4' },
   { id: 'nomatch', title: 'No matches for kind (unknown API)', re: 'no matches for kind|the server could not find the requested resource|ensure crds are installed', cause: 'The apiVersion is wrong, or the CRD is not installed.', fix: 'kubectl api-resources | grep -i <kind>\nkubectl explain <kind>\nkubectl get crd', l: '0-7' },
   { id: 'immutable', title: 'Field is immutable', re: 'field is immutable|forbidden: (pod )?updates? to .* (are|is) forbidden|may not be updated', cause: 'Some fields cannot change after creation, such as a Deployment selector or most Pod fields.', fix: 'kubectl get <object> -o yaml > obj.yaml\n# edit, then\nkubectl replace --force -f obj.yaml', l: '1-0' },
@@ -78,6 +83,7 @@ const glossary = [
   ['Drain', 'Cordon a node and evict its Pods.'],
   ['EndpointSlice', 'The list of Pod addresses behind a Service.'],
   ['etcd', 'The key-value store that holds all cluster data.'],
+  ['Ephemeral container', 'A temporary container added to a running Pod for debugging.'],
   ['Eviction', 'Removing a Pod from a node, voluntarily or because the node is under pressure.'],
   ['Gateway API', 'The newer APIs for traffic into the cluster: GatewayClass, Gateway and routes.'],
   ['Headless Service', 'A Service with clusterIP: None, which returns Pod addresses in DNS.'],
@@ -94,6 +100,8 @@ const glossary = [
   ['PersistentVolume', 'A piece of storage in the cluster.'],
   ['PersistentVolumeClaim', 'A request for storage that binds to a PersistentVolume.'],
   ['PodDisruptionBudget', 'Limits how many Pods voluntary evictions may take down at once.'],
+  ['Preemption', 'Evicting Pods of lower priority to make room for a Pending Pod.'],
+  ['PriorityClass', 'Names a number that ranks Pods for scheduling and preemption.'],
   ['QoS class', 'Guaranteed, Burstable or BestEffort, from requests and limits. It affects eviction order.'],
   ['Readiness probe', 'Keeps a Pod out of Service endpoints until it can serve.'],
   ['ReplicaSet', 'Keeps a number of identical Pods running.'],
@@ -103,6 +111,7 @@ const glossary = [
   ['Secret', 'An object for sensitive values, stored base64 encoded.'],
   ['ServiceAccount', 'An identity for processes that run in Pods.'],
   ['Service', 'A stable name and address for a set of Pods.'],
+  ['Sidecar container', 'An init container with restartPolicy: Always, which runs next to the app.'],
   ['StatefulSet', 'Runs Pods with stable names and their own storage.'],
   ['Static Pod', 'A Pod the kubelet runs from a file on the node.'],
   ['StorageClass', 'Describes how volumes are provisioned on demand.'],
@@ -117,8 +126,9 @@ const incidents = [
   { org: 'Zalando', date: '7 January 2019', title: 'CoreDNS ran out of memory', what: 'Cluster DNS failed and the services that depended on it returned errors.', chain: ['Retries after timeouts caused a spike of requests and DNS lookups.', 'CoreDNS had a 100Mi memory limit and was OOMKilled repeatedly.', 'With ndots:5, one external name caused several lookups.', 'Monitoring also depended on the failing DNS, so paging was late.'], take: ['Give cluster DNS realistic limits and watch its memory.', 'Keep monitoring able to work when the cluster does not.'], url: 'https://github.com/zalando-incubator/kubernetes-on-aws/blob/dev/docs/postmortems/jan-2019-dns-outage.md', l: ['2-7', '4-1'] }
 ];
 
-// What changed by release, for someone preparing for the CKA. Each entry is taken from the linked post.
+// What changed by release, for someone preparing for the CKA. Entries come from the linked post; those of 1.38 come from its changelog.
 const releaseNotes = [
+  { v: '1.38', date: 'December 2026', url: 'https://kubernetes.io/blog/2026/12/16/kubernetes-v1-38-release/', items: ['Released on 16 December 2026. The exam moves to a new minor version about 4 to 8 weeks later, so check the version on the exam page in the week you sit it. The commands in these lessons work on 1.37 and 1.38.', 'kubectl drain and kubectl uncordon now also write the node conditions DrainInProgress and Drained.', 'kuberc, the file with your own kubectl defaults and aliases, is stable.', 'kubeadm runs etcd 3.7.3.', 'kubectl explain completes field names with Tab.'] },
   { v: '1.37', date: 'August 2026', url: 'https://kubernetes.io/blog/2026/08/26/kubernetes-v1-37-release/', items: ['The metrics.k8s.io API is now stable. v1beta1 keeps working during the transition.', 'KYAML output (kubectl get -o kyaml) is stable.', 'kube-proxy ipvs mode now logs a deprecation warning, with removal expected by 1.43.', 'kube-dns is deprecated. CoreDNS has been the default since 1.13.', 'Static Pods can no longer reference Secrets or ConfigMaps.', 'kubectl run --filename is being deprecated.', 'The kubelet still refuses cgroup v1 by default (failCgroupV1).'] },
   { v: '1.36', date: 'April 2026', url: 'https://kubernetes.io/blog/2026/04/22/kubernetes-v1-36-release/', items: ['Service .spec.externalIPs is deprecated, with removal planned for 1.43.', 'The gitRepo volume type is permanently disabled. Use an init container or git-sync.', 'Fine-grained kubelet API authorization and user namespaces in Pods are stable.', 'The ingress-nginx project was retired in March 2026. The Ingress API itself remains.'] },
   { v: '1.35', date: 'December 2025', url: 'https://kubernetes.io/blog/2025/11/26/kubernetes-v1-35-sneak-peek/', items: ['The kubelet fails to start on cgroup v1 nodes by default.', 'kube-proxy ipvs mode is deprecated.', '1.35 is the last release that supports containerd 1.x. Move to containerd 2.0 or later.', 'In-place update of Pod CPU and memory is stable.'] }
@@ -129,31 +139,31 @@ const releaseNotes = [
 const competencies = [
   [0, 'Manage role based access control (RBAC)', ['Observability team access', 'Cluster-wide node reader'], ['0-0', '0-9']],
   [0, 'Prepare underlying infrastructure for installing a Kubernetes cluster', ['Node prerequisites audit', 'Container runtime package and kernel settings'], ['0-3', '0-10']],
-  [0, 'Create and manage Kubernetes clusters using kubeadm', ['Kubeadm bootstrap plan', 'Worker join command', 'Upgrade planning'], ['0-3', '0-12']],
+  [0, 'Create and manage Kubernetes clusters using kubeadm', ['Kubeadm bootstrap plan', 'Worker join command', 'Upgrade planning'], ['0-3', '0-12', '0-13']],
   [0, 'Manage the lifecycle of Kubernetes clusters', ['etcd backup and restore', 'Upgrade planning', 'Certificate expiry'], ['0-4', '0-8', '0-11']],
-  [0, 'Implement and configure a highly-available control plane', ['Control-plane endpoint inventory', 'Control-plane join command'], ['0-5']],
+  [0, 'Implement and configure a highly-available control plane', ['Control-plane endpoint inventory', 'Control-plane join command'], ['0-5', '0-13']],
   [0, 'Use Helm and Kustomize to install cluster components', ['Staging overlay', 'Helm component release', 'Helm upgrade and rollback', 'Kustomize image overlay'], ['0-2']],
-  [0, 'Understand extension interfaces (CNI, CSI, CRI)', ['Node runtime inventory', 'CSI driver inventory'], ['0-6']],
+  [0, 'Understand extension interfaces (CNI, CSI, CRI, etc.)', ['Node runtime inventory', 'CSI driver inventory'], ['0-6']],
   [0, 'Understand CRDs, install and configure operators', ['Custom resource discovery', 'Operator install'], ['0-7']],
-  [1, 'Understand deployments and how to perform rolling updates and rollbacks', ['Stalled rollout', 'Rolling update strategy and rollback'], ['1-0', '1-6']],
+  [1, 'Understand application deployments and how to perform rolling update and rollbacks', ['Stalled rollout', 'Rolling update strategy and rollback'], ['1-0', '1-6']],
   [1, 'Use ConfigMaps and Secrets to configure applications', ['Application configuration', 'Missing startup configuration', 'Secret as a volume'], ['1-2', '1-3']],
-  [1, 'Configure workload autoscaling', ['API autoscaling'], ['1-4']],
-  [1, 'Understand the primitives for robust, self-healing application deployments', ['Application readiness', 'Scheduled job', 'StatefulSet with storage', 'Node agent DaemonSet'], ['1-5', '1-9', '1-10']],
-  [1, 'Configure Pod admission and scheduling (limits, node affinity)', ['Workload placement', 'Unschedulable Pod', 'Taint and tolerate', 'Quota and default limits'], ['1-1', '1-7', '1-8']],
+  [1, 'Configure workload autoscaling', ['API autoscaling', 'Autoscaler scale-down policy'], ['1-4']],
+  [1, 'Understand the primitives used to create robust, self-healing, application deployments', ['Application readiness', 'Scheduled job', 'StatefulSet with storage', 'Node agent DaemonSet', 'Log sidecar'], ['1-5', '1-9', '1-10', '1-12']],
+  [1, 'Configure Pod admission and scheduling (limits, node affinity, etc.)', ['Workload placement', 'Unschedulable Pod', 'Taint and tolerate', 'Quota and default limits', 'Priority for a critical workload'], ['1-1', '1-7', '1-8', '1-11']],
   [2, 'Understand connectivity between Pods', ['Expose a Service', 'Service DNS lookup', 'Egress policy'], ['2-3', '2-8']],
   [2, 'Define and enforce Network Policies', ['Backend isolation', 'Egress policy', 'Policy blocks the backend'], ['2-2', '2-6']],
   [2, 'Use ClusterIP, NodePort, LoadBalancer service types and endpoints', ['Expose a Service', 'LoadBalancer Service'], ['2-0', '2-3']],
-  [2, 'Use the Gateway API to manage Ingress traffic', ['Gateway API routing'], ['2-5']],
-  [2, 'Know how to use Ingress controllers and Ingress resources', ['HTTP routing with Ingress'], ['2-4']],
+  [2, 'Use the Gateway API to manage Ingress traffic', ['Gateway API routing', 'Weighted traffic split'], ['2-5', '2-9']],
+  [2, 'Know how to use Ingress controllers and Ingress resources', ['HTTP routing with Ingress', 'TLS for an Ingress'], ['2-4', '2-9']],
   [2, 'Understand and use CoreDNS', ['Service DNS lookup', 'CoreDNS configuration lookup', 'CoreDNS rewrite'], ['2-1', '2-7']],
   [3, 'Implement storage classes and dynamic volume provisioning', ['Dynamic volume provisioning', 'Storage retention policy'], ['3-2', '3-4']],
-  [3, 'Configure volume types, access modes and reclaim policies', ['Storage retention policy', 'Share temporary storage between containers', 'Secret as a volume'], ['3-1', '3-3']],
-  [3, 'Manage persistent volumes and persistent volume claims', ['Dynamic volume provisioning', 'Pre-provisioned volume'], ['3-0', '3-3']],
-  [4, 'Troubleshoot clusters and nodes', ['Worker not Ready', 'Drain a node'], ['4-2']],
+  [3, 'Configure volume types, access modes and reclaim policies', ['Storage retention policy', 'Share temporary storage between containers', 'Secret as a volume', 'Projected configuration'], ['3-1', '3-3', '3-4']],
+  [3, 'Manage persistent volumes and persistent volume claims', ['Dynamic volume provisioning', 'Pre-provisioned volume', 'Claim that will not bind'], ['3-0', '3-3']],
+  [4, 'Troubleshoot clusters and nodes', ['Worker not Ready', 'Kubelet that keeps restarting', 'Drain a node'], ['4-2']],
   [4, 'Troubleshoot cluster components', ['Scheduler down'], ['4-3', '4-6']],
   [4, 'Monitor cluster and application resource usage', ['Busiest Pod'], ['4-4', '4-7']],
   [4, 'Manage and evaluate container output streams', ['Container logs of one container', 'Repeated container restarts'], ['4-4', '4-8']],
-  [4, 'Troubleshoot services and networking', ['Service with no backends', 'Incorrect backend port', 'Readiness probe failure', 'Service DNS lookup', 'Policy blocks the backend'], ['4-5', '4-9']]
+  [4, 'Troubleshoot services and networking', ['Service with no backends', 'Incorrect backend port', 'Readiness probe failure', 'Service DNS lookup', 'Policy blocks the backend', 'Pod without a shell'], ['4-5', '4-9', '4-10']]
 ];
 
 // Per lesson: a one-line fault to cause and repair in your lab, and a question to answer out loud.
@@ -183,6 +193,8 @@ const lessonExtras = {
   '1-8': ['Add a CPU quota, then create a Pod without requests.', 'Why do a quota and a LimitRange usually appear together?'],
   '1-9': ['Give a StatefulSet a serviceName that does not exist and test the Pod DNS names.', 'What does a StatefulSet keep that a Deployment does not?'],
   '1-10': ['Make the init container exit 1 and read the Pod status and logs.', 'Why is an init container better than a startup script in the app image?'],
+  '1-11': ['Name a PriorityClass that does not exist in a Deployment and find the message.', 'Why can a high priority harm other teams, and what prevents that?'],
+  '1-12': ['Leave out restartPolicy: Always on the sidecar and watch the Pod status.', 'Why does a Job with a normal second container never finish?'],
   '2-0': ['Change one label in the Service selector and watch the EndpointSlice empty.', 'What is the difference between port, targetPort and nodePort?'],
   '2-1': ['Look up a Service by its short name from another namespace.', 'How does a Pod know which DNS server and search domains to use?'],
   '2-2': ['Apply a policy that selects your app with no ingress rules and test a client.', 'What changes for a Pod the moment the first policy selects it?'],
@@ -192,6 +204,7 @@ const lessonExtras = {
   '2-6': ['Turn an AND rule into an OR rule with one dash and test from another namespace.', 'How do you allow DNS in an egress policy?'],
   '2-7': ['In a disposable lab, set the forward line to an unused address and compare internal and external lookups.', 'Which names does the kubernetes plugin answer?'],
   '2-8': ['Delete the kube-proxy Pod on a lab node and watch whether existing Services keep working.', 'Why can Pod IPs work while a ClusterIP fails?'],
+  '2-9': ['Delete the TLS Secret and read the status of the Gateway listener.', 'Where is traffic encrypted, and where not, when TLS ends at the controller?'],
   '3-0': ['Ask for more storage than any PV offers and read the claim events.', 'What makes a PV and a PVC match?'],
   '3-1': ['Misspell the volume name in volumeMounts and read the validation error.', 'What happens to an emptyDir when the container restarts, and when the Pod is deleted?'],
   '3-2': ['Create a claim on a class with WaitForFirstConsumer and explain its state before a Pod exists.', 'What happens to the data when a claim is deleted under Delete and under Retain?'],
@@ -206,7 +219,8 @@ const lessonExtras = {
   '4-6': ['Move the scheduler manifest out of the manifests directory in a lab and create a Pod.', 'Which symptom tells you the controller manager, not the scheduler, is down?'],
   '4-7': ['Scale metrics-server to zero and run kubectl top.', 'Which features stop when the Metrics API is gone?'],
   '4-8': ['Ask for logs of a two-container Pod without -c and read the message.', 'When do you need --previous?'],
-  '4-9': ['Add a deny-all policy, then restore access with a second policy.', 'Why can you not fix a blocked client with a deny rule?']
+  '4-9': ['Add a deny-all policy, then restore access with a second policy.', 'Why can you not fix a blocked client with a deny rule?'],
+  '4-10': ['Attach a debug container without --target and compare what ps shows.', 'Why is a debug container better than adding tools to the image?']
 };
 
 // Lab setup: what a lesson's commands assume but nothing else creates. [why, setup commands, clean-up commands].
@@ -375,7 +389,7 @@ kubectl get pods -n lab -l app=worker`,
     String.raw`kubectl patch deployment web -n lab --patch '{"spec":{"template":{"spec":{"containers":[{"name":"nginx","command":["sh","-c","echo starting; exit 1"]}]}}}}'
 kubectl get pods -n lab -l app=web`,
     'kubectl rollout undo deploy/web -n lab   # only if you gave up on the fix; after the fix it would bring the fault back'],
-  '4-2': ['Stops the kubelet on w1. After about 40 seconds the node reports NotReady. The commands on the node run over ssh to the VM (lab user, as in the lab guide).',
+  '4-2': ['Stops the kubelet on w1. After about a minute the node reports NotReady. The commands on the node run over ssh to the VM (lab user, as in the lab guide).',
     String.raw`ssh lab@<w1-ip> 'sudo systemctl stop kubelet'
 kubectl get nodes   # repeat until w1 shows NotReady`,
     String.raw`ssh lab@<w1-ip> 'sudo systemctl start kubelet'`],
@@ -406,7 +420,20 @@ EOF
 kubectl wait --for=condition=Ready pod/twin -n lab --timeout=120s`,
     String.raw`kubectl delete pod twin -n lab
 rm -f twin-b.log`],
-  '4-9': ['Creates the api Service and the client Pod (role=client), then a deny-all policy that blocks all traffic in the namespace. Needs a CNI that enforces policies (Calico in the lab).',
+  '4-10': ['Creates the Pod shellless from an image that contains one program and nothing else.',
+    String.raw`kubectl apply -n lab -f - <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shellless
+spec:
+  containers:
+  - name: app
+    image: registry.k8s.io/pause:3.10.2
+EOF
+kubectl wait --for=condition=Ready pod/shellless -n lab --timeout=60s`,
+    'kubectl delete pod shellless -n lab --grace-period=1'],
+  '4-9': ['Creates the api Service and the client Pod (role=client), then a deny-all policy that blocks all traffic in the namespace, in both directions. Needs a CNI that enforces policies (Calico in the lab).',
     String.raw`kubectl apply -n lab -f - <<'EOF'
 apiVersion: apps/v1
 kind: Deployment

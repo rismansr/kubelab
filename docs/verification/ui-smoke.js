@@ -28,9 +28,19 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.evaluate(() => { state.levels = {}; render(); }); await p.click('.backup summary'); await p.click('.presets button >> nth=2');
   ok(await p.evaluate(() => document.querySelector('.backup').open), 'overview: backup panel stays open after a re-render');
   await p.evaluate(() => { state.levels = {}; state.history = []; save(); render(); }); await p.setViewportSize({ width: 1280, height: 720 });
-  ok(await p.evaluate(() => topics.length) === 49, 'topic count 49 (got ' + await p.evaluate(() => topics.length) + ')');
+  ok(await p.evaluate(() => topics.length) === 53, 'topic count 53 (got ' + await p.evaluate(() => topics.length) + ')');
   // legacy progress survives: ids are unchanged for the first lessons
   ok(await p.evaluate(() => topics[0].v[0] === 'RBAC' && topics[9].v[0] === 'ClusterRoles & cluster-wide RBAC'), 'old ids stable, new topics appended');
+  // progress saved by the version before the 2027 content review opens unchanged: levels, a lesson edit, a YAML edit, mock history, quiz cards
+  await p.evaluate(() => {
+    const edit = [...topics[0].v]; edit[2] = 'my own mnemonic';
+    localStorage['kube.study.v1'] = JSON.stringify({ levels: { '0-0': 2, '4-9': 1 }, edits: { '0-0': edit }, yaml: { 10: 'kind: Mine' }, contentLanguage: 'en', timer: { left: 1500, min: 25, end: 0 },
+      history: [{ date: '2026-12-20T10:00:00Z', duration: 120, count: 1, total: 20, score: 5, breakdown: [25, 15, 20, 10, 30].map(m => ({ passed: 1, total: 5, points: m / 5 })), results: [{ id: 55, points: 5, max: 5 }] }] });
+    localStorage['kube.quiz.v1'] = JSON.stringify({ cards: { q098: { box: 2, due: 1 } }, days: ['2026-12-20'] }); location.hash = 'lesson/0-0';
+  });
+  await p.reload(); await p.waitForSelector('.lesson h1');
+  ok(await p.evaluate(() => /my own mnemonic/.test($('.lesson').textContent) && lvl(topics[0]) === 2 && state.levels['4-9'] === 1 && state.yaml[10] === 'kind: Mine' && yamlNames[10] === 'Static PV & PVC' && examCases[state.history[0].results[0].id][1] === 'Container runtime package and kernel settings' && loadQuiz().cards.q098.box === 2), 'saved progress: levels, lesson and YAML edits, mock history and quiz cards of the previous version are kept');
+  await p.evaluate(() => { localStorage.clear(); state.levels = {}; state.edits = {}; state.yaml = {}; state.history = []; save(); location.hash = 'overview'; }); await p.reload(); await p.waitForSelector('.nb');
   // --- Cluster concepts page (hash kept as #how-it-works)
   await p.goto(BASE + '/#how-it-works'); await p.waitForSelector('.cdiagram');
   ok((await p.textContent('#crumb')) === 'Cluster concepts', 'concepts page opens from its hash');
@@ -108,7 +118,7 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.click('#themebtn'); ok(await p.evaluate(() => !document.documentElement.classList.contains('light')), 'theme toggle returns to dark');
   // --- "On this page" contents on the long pages: column on wide screens, collapsed row below, current section highlighted
   await p.setViewportSize({ width: 1440, height: 900 });
-  for (const [h, n] of [['commands', 5], ['yaml', 11], ['practice', 3]]) {
+  for (const [h, n] of [['commands', 5], ['yaml', 23], ['practice', 3]]) {
     await p.evaluate(h => { location.hash = h; }, h); await p.waitForSelector('.toc-lg li');
     ok(await p.evaluate(n => getComputedStyle($('.toc-lg')).display === 'block' && getComputedStyle($('.toc-sm')).display === 'none' && document.querySelectorAll('.toc-lg li.l1').length === n && getComputedStyle($('.toc-lg')).position === 'sticky', n), '#' + h + ': contents column lists ' + n + ' sections');
     await p.click('.toc-lg li.l1 >> nth=' + (n - 1));
@@ -147,7 +157,7 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.goto(BASE + '/#lesson/2-3'); await p.waitForSelector('.lesson h1');
   ok(await p.evaluate(() => $('#app h1').textContent === data(topics.find(t => t.id === '2-3'))[0]), 'a lesson URL opens that lesson directly (bookmark)');
   ok(await p.evaluate(() => { const o = $('.outline-lg'), cur = o.querySelector('a[aria-current=page]'); return getComputedStyle(o).display === 'block' && getComputedStyle($('.outline-sm')).display === 'none' && o.querySelectorAll('ol a').length === topics.filter(t => t.g === 2).length && cur && cur.getAttribute('href') === '#lesson/2-3'; }), 'wide screen: outline column lists the domain lessons and marks the current one');
-  await p.click('#masterbtn'); ok(await p.evaluate(() => $('.outline-lg a[aria-current=page]').classList.contains('s2') && /1 mastered/.test($('.outline-lg .ohead').textContent) && $('.outline-lg .obar b').style.width === '11%'), 'outline shows the lesson as mastered after marking it');
+  await p.click('#masterbtn'); ok(await p.evaluate(() => $('.outline-lg a[aria-current=page]').classList.contains('s2') && /1 mastered/.test($('.outline-lg .ohead').textContent) && $('.outline-lg .obar b').style.width === Math.round(100 / topics.filter(t => t.g === 2).length) + '%'), 'outline shows the lesson as mastered after marking it');
   await p.setViewportSize({ width: 1920, height: 1000 }); ok(await p.evaluate(() => { const w = $('.lessonwrap').getBoundingClientRect(), o = $('.outline-lg').getBoundingClientRect(), a = $('article').getBoundingClientRect(), pad = parseFloat(getComputedStyle($('article')).paddingRight); return Math.abs(o.right - w.right) < 2 && Math.abs(w.right - (a.right - pad)) < 2 && $('.lesson').getBoundingClientRect().width > 1000; }), 'wide screen: lesson fills the width and the outline sits at the right edge (no empty gutter)');
   ok(await p.evaluate(() => $('.outline-lg .ohead strong').scrollWidth <= $('.outline-lg .ohead strong').clientWidth), 'outline shows the full domain name'); await p.setViewportSize({ width: 1366, height: 768 });
   await p.selectOption('.outline-lg select', '4'); await p.waitForFunction(() => lesson && topics.find(t => t.id === lesson).g === 4); ok(true, 'the domain switcher opens a lesson in the chosen domain');
@@ -194,7 +204,9 @@ const BASE = process.env.BASE || 'http://localhost:8099';
   await p.fill('#q', 'pvc'); ok(await p.evaluate(() => document.querySelectorAll('#map .item').length > 0), 'lessons filter understands synonyms (pvc)');
   // copy buttons, YAML filter, practice tabs
   await p.evaluate(() => { localStorage.removeItem('kube.ui.labReady'); location.hash = 'lesson/0-0'; }); await p.waitForSelector('.codebox .copybtn');
-  ok(await p.evaluate(() => document.querySelectorAll('.lesson .codebox .copybtn').length === 2 && /Hands-on task/.test($('.lesson').textContent) && !!$('.setupstep a, .setupstep button')), 'lesson: copy button on each code block and the first lesson carries the cluster setup step');
+  ok(await p.evaluate(() => document.querySelectorAll('.lesson .codebox .copybtn').length === document.querySelectorAll('.lesson pre').length && /Hands-on task/.test($('.lesson').textContent) && !!$('.setupstep a, .setupstep button')), 'lesson: copy button on each code block and the first lesson carries the cluster setup step');
+  ok(await p.evaluate(() => { const h = [...document.querySelectorAll('.lesson h2')].map(x => x.textContent), s = $('.solution'); return ['How it works', 'If it goes wrong', 'The exam could also ask', 'In the documentation'].every(x => h.includes(x)) && s && !s.open && s.querySelectorAll('li').length >= 2; }), 'lesson: the worked guide is shown, and the solution stays closed until it is asked for');
+  await p.click('.solution summary'); ok(await p.evaluate(() => $('.solution').open && /kubectl create role/.test($('.solution').innerText)), 'lesson: the worked solution opens');
   ok(await p.evaluate(() => !$('.lesson .tools select') && !!$('.lesson .badge') && !!$('#masterbtn')), 'lesson: mastery is set in one place, the top shows a status badge');
   // lessons whose commands assume a file, a Pod or a fault show a Lab setup block under the Hands-on task, with copyable commands and a clean-up
   await p.evaluate(() => { location.hash = 'lesson/0-2'; }); await p.waitForSelector('.labsetup');

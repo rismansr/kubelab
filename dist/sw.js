@@ -3,6 +3,7 @@
 const CACHE = 'kubelab-v1';
 const FILES = ['./', 'style.css', 'data.js', 'extra.js', 'topics-more.js', 'exam.js', 'exam-extra.js', 'local-edits.js', 'concepts.js',
   'ux.js', 'quiz-data.js', 'debrief-data.js', 'evidence-data.js', 'library-data.js', 'study.js', 'app.js',
+  'guides/cluster.js', 'guides/workloads.js', 'guides/networking.js', 'guides/storage.js', 'guides/troubleshooting.js', 'lesson-guide.js',
   'fonts/inter-latin-wght.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

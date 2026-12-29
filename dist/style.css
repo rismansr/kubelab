@@ -170,3 +170,7 @@ button.opt{display:block}button.opt:disabled{opacity:1;cursor:default}
 .today h3{font-size:var(--fs-s);margin:var(--sp-3) 0 var(--sp-1);color:var(--text-2)}
 
 .labsetup h3{margin:0 0 6px;font-size:var(--fs-m)}.labsetup p{margin:0 0 8px}.labsetup pre{margin:8px 0}.labsetup summary{cursor:pointer;font-weight:600;padding:4px 0}
+/* Worked guides in a lesson (lesson-guide.js) */
+.guide-list,.guide-steps{color:var(--text-2);max-width:75ch;padding-left:22px}.guide-list li{margin:6px 0}.guide-steps>li{margin:0 0 18px}.guide-steps>li>p{margin:0 0 6px}
+.solution,.ask{border:1px solid var(--line);border-radius:10px;padding:0 14px;margin:12px 0}.solution>summary,.ask>summary{cursor:pointer;padding:11px 0;font-weight:600}.solution[open]>summary{margin-bottom:8px}
+.guide-faults dt{font-weight:600;margin-top:12px}.guide-faults dd{margin:2px 0 0;color:var(--text-2);max-width:75ch}

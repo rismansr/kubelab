@@ -101,7 +101,7 @@ const SYN={backup:['snapshot'],restore:['snapshot'],pvc:['persistentvolumeclaim'
 const qtok=q=>String(q).toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean),
   alts=t=>{const a=[t];if(t.length>3&&t.endsWith('s'))a.push(t.slice(0,-1));return a.concat(SYN[t]||[])},
   matchAll=(tokens,hay)=>tokens.every(t=>alts(t).some(a=>hay.includes(a)));
-const topicHay=t=>(data(t).join(' ')+' '+domains[t.g][0]).toLowerCase().replace(/[-_]/g,' ');
+const topicHay=t=>(data(t).join(' ')+' '+domains[t.g][0]+' '+guideText(t.id)).toLowerCase().replace(/[-_]/g,' ');
 let sIdx=null,sHits=[],sAct=-1;
 function buildIndex(){
   const lessons=[],cmds=[],yaml=[],cons=[],pg=[],tasks=[],low=s=>s.toLowerCase().replace(/[-_]/g,' '),
@@ -109,7 +109,7 @@ function buildIndex(){
     terms=glossary.map(([t,d])=>({k:'term',t,s:'Glossary',h:low(t),b:low(d)}));
   topics.forEach(t=>{
     const v=data(t),title=v[0],dom=domains[t.g][0];
-    lessons.push({k:'lesson',t:title,s:dom,id:t.id,h:(title+' '+dom).toLowerCase().replace(/[-_]/g,' '),b:v.slice(1).join(' ').toLowerCase().replace(/[-_]/g,' ')});
+    lessons.push({k:'lesson',t:title,s:dom,id:t.id,h:(title+' '+dom).toLowerCase().replace(/[-_]/g,' '),b:low(v.slice(1).join(' ')),g:low(guideText(t.id))});
     [...new Set((v[3]+'\n'+v[5]).split('\n').map(l=>l.trim()).filter(Boolean))].forEach(l=>cmds.push({k:'cmd',t:l,s:title,id:t.id,h:(l+' '+title).toLowerCase().replace(/[-_]/g,' ')}));
   });
   yamlNames.forEach((n,i)=>yaml.push({k:'yaml',t:n,s:'YAML example',i,h:(n+' '+(yamlNotes[i]||'')).toLowerCase(),b:String(state.yaml[i]??manifests[i]).toLowerCase()}));
@@ -122,7 +122,7 @@ function runSearch(q){
   const tk=qtok(q),box=document.getElementById('gres'),inp=document.getElementById('gq');sAct=-1;sHits=[];
   if(!tk.length){box.innerHTML='';inp.removeAttribute('aria-activedescendant');return}
   const phrase=tk.join(' '),I=sIdx,pick=(arr,cap,f)=>arr.map(e=>[f(e),e]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,cap).map(x=>x[1]),
-    rank=e=>{let s=0;if(matchAll(tk,e.h)){s+=10;if(e.h.includes(phrase))s+=10}else if(tk.some(t=>alts(t).some(a=>e.h.includes(a))))s+=1;if(e.b&&matchAll(tk,e.h+' '+e.b)){s+=1;const b=e.b.replace(/[-_]/g,' ');if(b.includes(phrase))s+=3+Math.min(4,b.split(phrase).length-1)}return s>=10||(e.b&&s>=1&&matchAll(tk,e.h+' '+e.b))?s:0},
+    rank=e=>{let s=0;if(matchAll(tk,e.h)){s+=10;if(e.h.includes(phrase))s+=10}else if(tk.some(t=>alts(t).some(a=>e.h.includes(a))))s+=1;if(e.b&&matchAll(tk,e.h+' '+e.b)){s+=1;const b=e.b.replace(/[-_]/g,' ');if(b.includes(phrase))s+=3+Math.min(4,b.split(phrase).length-1)}return s>=10||(e.b&&s>=1&&matchAll(tk,e.h+' '+e.b))?s:e.g&&matchAll(tk,e.h+' '+e.b+' '+e.g)?.5:0},
     groups=[
       ['Lessons',pick(I.lessons,6,rank)],
       ['Commands',pick(I.cmds,6,e=>matchAll(tk,e.h)?1:0)],

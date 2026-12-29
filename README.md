@@ -2,7 +2,7 @@
 
 A static, build-free study workspace for the Certified Kubernetes Administrator (CKA) exam:
 topic map with mastery tracking, command reference, YAML examples, hands-on practice, quiz and flashcards, error lookup,
-30-minute quick drills and a 20-task / 120-minute mock exam drawn from a pool of 56 tasks and graded by a generated check script.
+30-minute quick drills and a 20-task / 120-minute mock exam drawn from a pool of 65 tasks and graded by a generated check script.
 Content and checks are validated against Kubernetes v1.37.4 (see `docs/`).
 
 Everything runs in the browser. Progress is stored in `localStorage` (`kube.study.v1`);
@@ -21,6 +21,7 @@ If the saved data is damaged or the browser blocks storage, the app still opens 
 | `dist/data.js`, `dist/extra.js` | Domains, lessons, YAML manifests, exam guide |
 | `dist/exam.js`, `dist/exam-extra.js` | Full mock exam: task pool, setup-script, check-script and cleanup generators, weighted scoring |
 | `dist/topics-more.js` | Lessons appended after the originals (ids never change) |
+| `dist/guides/`, `dist/lesson-guide.js` | The worked guide of each lesson, one file per domain (how it works, worked solution, faults, other exam questions, documentation), and the code that shows it |
 | `dist/study.js` | Quiz and flashcards, documentation lookup, evidence cases, error lookup page, debriefs, weak-spot draw, competency coverage, daily task, backup data, service worker registration |
 | `dist/quiz-data.js`, `dist/evidence-data.js` | Questions (spaced repetition ids `q001`…) and "Read the evidence" cases. Ids are stored in the learner's browser: never reuse one |
 | `dist/debrief-data.js` | One debrief per mock task, shown after grading, never while the exam runs |

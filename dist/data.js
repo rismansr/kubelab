@@ -53,10 +53,10 @@ const domains = [
         "Affinity & taints",
         "A node selector limits where a Pod can run. A toleration lets it run on a node with a matching taint.",
         "Selectors choose. Tolerations permit.",
-        "kubectl get nodes --show-labels\nkubectl describe pod worker -n lab",
+        "kubectl get nodes --show-labels\nkubectl label node w1 disk=ssd\nkubectl describe pod worker -n lab",
         "Schedule the worker Pod on a lab node labeled disk=ssd.",
         "kubectl get pod worker -n lab -o wide",
-        "Assuming a toleration guarantees placement on a particular node."
+        "Assuming a toleration guarantees placement on a particular node. It only allows it."
       ],
       [
         "ConfigMaps",
@@ -97,7 +97,7 @@ const domains = [
         "NetworkPolicy",
         "A NetworkPolicy selects Pods and restricts their traffic when the cluster's network plugin supports enforcement.",
         "Select the destination. Allow the source.",
-        "kubectl get netpol -n lab\nkubectl describe netpol web-in -n lab",
+        "kubectl get pods -n lab --show-labels\nkubectl explain networkpolicy.spec.ingress.from\nkubectl get netpol -n lab\nkubectl describe netpol web-in -n lab",
         "In the lab namespace, allow ingress to app=web Pods on TCP port 80 only from Pods labeled role=client in the same namespace. Use a test namespace with no other policies.",
         "kubectl describe netpol web-in -n lab",
         "Skipping connection tests from either the allowed client or the blocked client."
