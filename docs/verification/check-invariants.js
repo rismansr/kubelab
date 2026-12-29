@@ -2,9 +2,8 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const D = path.resolve(__dirname, '../../dist') + '/';
 const ctx = { crypto: require('crypto').webcrypto, console }; vm.createContext(ctx);
-// Data files only, in the order the page loads them. The rest needs a browser.
-const BROWSER = ['local-edits.js', 'ux.js', 'lesson-guide.js', 'study.js', 'app.js'];
-const dataFiles = [...fs.readFileSync(D + 'index.html', 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => !BROWSER.includes(f));
+// The content scripts, in the order the page loads them. Interface scripts carry "defer" in index.html and need a browser.
+const dataFiles = [...fs.readFileSync(D + 'index.html', 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => f !== 'local-edits.js');
 vm.runInContext(dataFiles.map(f => fs.readFileSync(D + f, 'utf8')).join('\n') +
   ';globalThis.o={concepts,conceptParts,conceptObjects,conceptFlows,domains,examCases,examChecks,examMeta,allocation,examNeedsNode,targetVersion,manifests,yamlNames,yamlNotes,quizBank,taskDebrief,evidenceCases,lessonExtras,lessonSetup,competencies,errorGuide,incidents,releaseNotes,docDrills,glossary,lessonGuides}', ctx);
 const o = ctx.o; let bad = 0;
@@ -87,6 +86,6 @@ ok(lost.length === 0, 'saved progress, edits, history and bookmarks still point 
 // Offline: the service worker precaches every script and style the page loads.
 const html = fs.readFileSync(D + 'index.html', 'utf8'), sw = fs.readFileSync(D + 'sw.js', 'utf8');
 const cached = [...sw.match(/const FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-const loaded = [...html.matchAll(/(?:<script src|rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1]);
+const loaded = [...html.matchAll(/(?:<script (?:defer )?src|rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1]);
 ok(loaded.every(f => cached.includes(f)) && cached.every(f => f === './' || fs.existsSync(D + f)), 'the service worker precaches every script and style, and only files that exist' + list(loaded.filter(f => !cached.includes(f))));
 process.exit(bad ? 1 : 0);

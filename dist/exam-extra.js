@@ -364,15 +364,3 @@ function gradeScript(e) {
   L.push('echo', 'echo "SKIP = needs ssh arguments. Mark skipped outcomes by hand."', 'echo "RESULT_JSON={${RESULT%,}}"');
   return L.join('\n') + '\n';
 }
-function downloadGrader() {
-  const url = URL.createObjectURL(new Blob([gradeScript(state.exam)], {type: 'text/plain'}));
-  const a = document.createElement('a'); a.href = url; a.download = state.exam.key + '-check.sh'; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-function applyGrades() {
-  const e = state.exam, text = $('#grades').value, m = text.match(/\{[^{}]*\}/);
-  let d; try { d = JSON.parse(m ? m[0] : text); } catch { return notice('Import failed', 'Paste the RESULT_JSON line printed by the check script.'); }
-  let n = 0;
-  for (const [k, v] of Object.entries(d)) if (/^\d{1,2}-[01]$/.test(k) && typeof v === 'boolean' && +k.split('-')[0] < e.order.length) { e.grades[k] = v; n++; }
-  save(); render(); notice('Results applied', n + ' outcomes were filled in. Review them and mark any skipped outcome yourself.');
-}
