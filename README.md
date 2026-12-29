@@ -53,7 +53,7 @@ Plain scripts that share one global scope, loaded in this order. Content files h
 
 ### Design
 
-The terminal is the subject and everything around it stays quiet. Commands sit in dark terminal blocks in both themes, labelled with the place they run.
+The terminal is the subject and everything around it stays quiet. Commands sit in dark terminal blocks in both themes, and a worked solution labels each one with the host it runs on.
 Pages are plain text separated by thin lines; only things you choose between (start cards, answers) get a box. One blue for actions, green for done, amber for in progress or attention.
 
 ## Run locally

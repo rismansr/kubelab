@@ -43,17 +43,17 @@ const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const CODE_IN_PROSE = new RegExp(
   [
     '--[a-z][\\w-]*(?:=[\\w./:-]*\\w)?', // --flag, --flag=value
-    '(?<![\\w/:.])/(?:etc|var|tmp|opt|usr|proc|sys)/[\\w./-]*\\w', // /etc/kubernetes/manifests
+    '(^|[^\\w/:.])/(?:etc|var|tmp|opt|usr|proc|sys)/[\\w./-]*\\w', // /etc/kubernetes/manifests (no lookbehind: Safari before 16.4 rejects it)
     '\\b(?:kubectl|k) (?:api-resources|annotate|apply|auth can-i|config|cordon|create|debug|delete|describe|diff|drain|edit|exec|explain|expose|get|kustomize|label|logs|patch|port-forward|replace|rollout|run|scale|set|taint|top|uncordon|wait)\\b',
     '\\bkubeadm (?:certs|config|init|join|reset|token|upgrade)\\b',
     '\\bhelm (?:install|list|repo|rollback|search|show|template|uninstall|upgrade)\\b',
     '\\b(?:crictl|journalctl|systemctl|etcdctl|etcdutl)\\b',
     '\\b(?:spec|status|metadata|data)(?:\\.\\w+)+', // spec.template.metadata
-    '\\b[a-z]+(?:[A-Z][a-z]+)+\\b(?!\\.)', // maxSurge, storageClassName
+    '\\b[a-z]+(?:[A-Z][a-z]+)+\\b(?!\\.\\w)', // maxSurge, storageClassName
   ].join('|'),
   'g',
 );
-const prose = v => esc(v).replace(CODE_IN_PROSE, '<code>$&</code>');
+const prose = v => esc(v).replace(CODE_IN_PROSE, (m, before = '') => `${before}<code>${m.slice(before.length)}</code>`);
 
 // ---- Lessons
 const topics = domains.flatMap((d, g) => d[4].map((v, j) => ({ id: g + '-' + j, g, v })));
@@ -71,10 +71,6 @@ const DEFAULT_TIMER = { left: 1500, min: 25, end: 0 };
 let state = cleanState(Object.assign({ levels: {}, edits: {}, yaml: {}, history: [], timer: { ...DEFAULT_TIMER } }, loadState()));
 const save = () => persist(state);
 if (state.sim && !state.sim.ids.every(id => topicById.has(id))) delete state.sim;
-if (state.contentLanguage !== 'en' && (Object.keys(state.edits).length || Object.keys(state.yaml).length)) {
-  updateSavedDefaults(state, topics);
-  save();
-}
 let page = 0,
   lesson = null;
 

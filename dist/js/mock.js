@@ -92,7 +92,7 @@ function historyPanel() {
   const num = v => +(+v).toFixed(1);
   const row = h => {
     const line = `${fmtStamp(h.date)} · ${h.duration ?? 30} min · ${h.count}/${h.total ?? 5} tasks · <b>${h.score}/100</b>`;
-    if (h.results)
+    if (h.results && h.breakdown)
       return `<details class="check"><summary>${line} · ${h.score >= passMark ? 'Target reached' : 'More practice needed'}</summary><p>Score from check-script results and your own review. The target is ${passMark}/100. Domain totals follow the official domain weights; tasks inside a domain carry difficulty weights.</p><ul>${h.breakdown.map((b, g) => `<li>${esc(domains[g][0])} · ${num(b.points)}/${b.max ?? domains[g][1]} points</li>`).join('')}</ul><h3>Tasks</h3><ol>${h.results.map(r => `<li>${esc(examCases[r.id][1])} · ${num(r.points)}/${num(r.max ?? 5)}</li>`).join('')}</ol><h3>Debriefs</h3>${h.results.map(r => debriefHtml(examCases[r.id][1])).join('')}</details>`;
     if (!h.breakdown) return `<p class="check">${line}</p>`;
     return `<details class="check"><summary>${line}</summary><ul>${h.breakdown.map((b, g) => `<li>${esc(domains[g][0])} · ${b.passed}/${b.total} tasks</li>`).join('')}</ul></details>`;

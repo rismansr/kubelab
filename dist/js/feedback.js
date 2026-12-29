@@ -99,7 +99,9 @@ function chips() {
     setChip('#chipexam', exam && page !== P.fullMock ? 'Full exam · ' + withLeft(exam) : ''),
     setChip('#chiptimer', drill && page !== P.overview ? 'Drill · ' + drill : ''),
   ];
-  $('#chipbar').hidden = !shown.some(Boolean);
+  const bar = $('#chipbar');
+  bar.hidden = !shown.some(Boolean);
+  document.documentElement.style.setProperty('--chips', bar.offsetHeight + 'px'); // bars that stick below it move down (style.css)
   if (sim) setText($('[data-clock=sim]'), sim);
   if (exam) setText($('[data-clock=exam]'), exam);
 }
@@ -147,4 +149,19 @@ function addCopy(root) {
     pre.before(box);
     box.append(head, pre);
   });
+  markScrollable();
 }
+// A block wider than its box must take focus, or the keyboard cannot reach its end (Safari does not do this by itself)
+function markScrollable() {
+  document.querySelectorAll('.codebox > pre').forEach(pre => {
+    if (pre.scrollWidth <= pre.clientWidth) {
+      ['tabindex', 'role', 'aria-label'].forEach(a => pre.removeAttribute(a));
+      return;
+    }
+    pre.tabIndex = 0;
+    pre.setAttribute('role', 'group');
+    pre.setAttribute('aria-label', 'Code, scrolls sideways');
+  });
+}
+addEventListener('resize', markScrollable);
+document.addEventListener('toggle', markScrollable, true); // blocks inside a closed <details> have no size yet

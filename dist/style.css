@@ -17,10 +17,17 @@
   --fs-xs: 13px;
   --fs-s: 14px;
   --fs-m: 16px;
+  --fs-lead: 18px;
   --fs-l: 20px;
+  --fs-stat: 24px;
   --fs-xl: 28px;
+  --fs-clock: 32px;
+  --r-s: 6px;
   --r: 8px;
+  --r-l: 12px;
   --measure: 72ch;
+  --chips: 0px; /* height of the bar with running clocks, set by chips() */
+  --top: calc(56px + var(--chips)); /* everything that sticks starts here */
 
   --bg: #101214;
   --surface: #181b1e;
@@ -288,7 +295,7 @@ main {
   border-radius: var(--r);
   background: var(--accent-solid);
   color: var(--on-accent);
-  font-size: 24px;
+  font-size: var(--fs-stat);
   line-height: 1;
 }
 aside nav {
@@ -427,7 +434,7 @@ article {
     position: absolute;
     left: calc(100% + 8px);
     padding: 4px 10px;
-    border-radius: 6px;
+    border-radius: var(--r-s);
     background: var(--surface-3);
     color: var(--text);
     font-weight: 400;
@@ -514,7 +521,7 @@ article {
 }
 .chip {
   padding: 4px 12px;
-  border-radius: 6px;
+  border-radius: var(--r-s);
   background: var(--accent-bg);
   font: 600 var(--fs-s) var(--mono);
   text-decoration: none;
@@ -541,7 +548,7 @@ h1 + .panel,
   padding-top: 0;
 }
 .lead {
-  font-size: 18px;
+  font-size: var(--fs-lead);
 }
 .sub,
 .ver {
@@ -852,7 +859,7 @@ p > .quiet {
   min-height: 36px;
   padding: 7px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-s);
   color: var(--text-2);
   font-size: var(--fs-s);
   line-height: 1.45;
@@ -919,7 +926,7 @@ p > .quiet {
 }
 .tocmain [data-toc],
 .ls {
-  scroll-margin-top: 78px;
+  scroll-margin-top: calc(var(--top) + 22px);
 }
 @media (min-width: 1280px) {
   .lessonwrap,
@@ -937,8 +944,8 @@ p > .quiet {
   .toc-lg {
     display: block;
     position: sticky;
-    top: 80px;
-    max-height: calc(100vh - 100px);
+    top: calc(var(--top) + 24px);
+    max-height: calc(100vh - var(--top) - 44px);
     overflow: auto;
     padding-left: 16px;
     border-left: 1px solid var(--line);
@@ -952,7 +959,7 @@ dialog {
   padding: 24px;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-l);
   background: var(--surface);
   color: var(--text);
 }
@@ -965,7 +972,7 @@ dialog::backdrop {
   padding: 0;
   margin: -8px -8px 0 8px;
   border-color: transparent;
-  font-size: 22px;
+  font-size: var(--fs-stat);
 }
 dialog textarea {
   min-height: 84px;
@@ -1005,7 +1012,7 @@ dialog.search {
   gap: 12px;
   min-height: 44px;
   padding: 8px;
-  border-radius: 6px;
+  border-radius: var(--r-s);
   cursor: pointer;
 }
 .sopt:hover,
@@ -1043,7 +1050,7 @@ dialog.search {
 }
 .nb h1 {
   margin-bottom: 10px;
-  font-size: clamp(28px, 3vw, 36px);
+  font-size: clamp(var(--fs-xl), 3vw, 36px);
 }
 .nb .row {
   margin-top: 20px;
@@ -1140,7 +1147,7 @@ dialog.search {
   color: var(--ok);
 }
 .clock {
-  font: 600 44px/1.2 var(--mono);
+  font: 600 var(--fs-clock)/1.2 var(--mono);
   font-variant-numeric: tabular-nums;
 }
 .timer .clock {
@@ -1259,7 +1266,7 @@ dialog.search {
 }
 .lesson h1 {
   margin-bottom: 8px;
-  font-size: clamp(28px, 3vw, 36px);
+  font-size: clamp(var(--fs-xl), 3vw, 36px);
 }
 .needtag {
   font-size: var(--fs-s);
@@ -1267,7 +1274,7 @@ dialog.search {
 }
 .jump {
   position: sticky;
-  top: 56px;
+  top: var(--top);
   z-index: 3;
   display: flex;
   max-width: none;
@@ -1292,13 +1299,13 @@ dialog.search {
 }
 .ls {
   padding: 28px 0 12px;
-  scroll-margin-top: 104px;
+  scroll-margin-top: calc(var(--top) + 48px);
 }
 .ls + .ls {
   border-top: 1px solid var(--line);
 }
 .task {
-  font-size: 18px;
+  font-size: var(--fs-lead);
   color: var(--text);
 }
 .guide-list,
@@ -1371,9 +1378,13 @@ dialog.search {
 }
 #cq {
   position: sticky;
-  top: 64px;
+  top: calc(var(--top) + 8px);
   z-index: 2;
   box-shadow: 0 0 0 8px var(--bg);
+}
+/* the search box sticks above these headings */
+#cmds [data-toc] {
+  scroll-margin-top: calc(var(--top) + 72px);
 }
 .cdom {
   margin-top: 40px;
@@ -1395,7 +1406,7 @@ dialog.search {
   align-items: flex-start;
   padding: 20px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-l);
 }
 .startcard > .primary {
   margin-top: auto;
@@ -1403,14 +1414,14 @@ dialog.search {
 .simbar,
 .exambar {
   position: sticky;
-  top: 56px;
+  top: var(--top);
   z-index: 3;
   padding: 12px 0;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 .simbar .clock {
-  font-size: 32px;
+  font-size: var(--fs-clock);
 }
 .expired {
   margin: 6px 0 10px;
@@ -1460,7 +1471,7 @@ label.check {
   margin: 0;
 }
 .examtime {
-  font: 600 24px var(--mono);
+  font: 600 var(--fs-stat) var(--mono);
 }
 .questiongrid {
   display: grid;
@@ -1537,7 +1548,7 @@ label.check {
 }
 .stats dd {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--fs-stat);
   font-weight: 650;
 }
 .quiz {
@@ -1613,7 +1624,7 @@ button.opt:disabled {
   font-family: var(--mono);
 }
 .err {
-  scroll-margin-top: 78px;
+  scroll-margin-top: calc(var(--top) + 22px);
 }
 .gloss dt {
   margin-top: 16px;
@@ -1636,8 +1647,9 @@ button.opt:disabled {
 }
 .cdetail {
   position: sticky;
-  top: 72px;
-  max-height: calc(100vh - 88px);
+  top: calc(var(--top) + 16px);
+  max-height: calc(100vh - var(--top) - 32px);
+  scroll-margin-top: calc(var(--top) + 16px);
   overflow: auto;
 }
 .cdiagram {

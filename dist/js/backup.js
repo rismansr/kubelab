@@ -65,7 +65,7 @@ function validHistory(h) {
     num(h.score) &&
     numbers(h, ['count', 'total', 'duration']) &&
     breakdown(h.breakdown) &&
-    (h.results === undefined || (Array.isArray(h.results) && h.results.every(result)))
+    (h.results === undefined || (!!h.breakdown && Array.isArray(h.results) && h.results.every(result)))
   );
 }
 // null when the text is not a KubeLab progress file

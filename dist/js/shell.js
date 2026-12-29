@@ -224,9 +224,10 @@ function tocSpy() {
   if (!tocEls.length || !$('#app .tocmain')) return;
   const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
   let current = 0;
+  const line = parseFloat(getComputedStyle(tocEls[0]).scrollMarginTop) + 48; // a little below where a chosen heading lands
   tocEls.forEach((e, i) => {
     const top = e.getBoundingClientRect().top;
-    if (top < 150 || (atEnd && top < innerHeight - 40)) current = i;
+    if (top < line || (atEnd && top < innerHeight - 40)) current = i;
   });
   if (current === tocOn) return;
   tocOn = current;
