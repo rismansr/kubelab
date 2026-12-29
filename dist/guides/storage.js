@@ -28,7 +28,7 @@ EOF`],
     ],
     faults: [
       ['no persistent volumes available for this claim and no storage class is set', 'Static binding: no PV fits, or the class names differ.'],
-      ['The PV is Released and will not bind', 'It still points to the old claim. Remove spec.claimRef: kubectl patch pv NAME -p \'{"spec":{"claimRef":null}}\'.'],
+      ['The PV is Released and will not bind', 'It still points to the old claim. Remove spec.claimRef: `kubectl patch pv NAME -p \'{"spec":{"claimRef":null}}\'`.'],
       ['storageClassName cannot be edited', 'Delete the claim and create it again.']
     ],
     docs: [['Persistent Volumes', 'concepts/storage/persistent-volumes/'], ['Configure a Pod to Use a PersistentVolume', 'tutorials/configuration/configure-persistent-volume-storage/']]

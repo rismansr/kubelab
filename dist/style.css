@@ -693,6 +693,11 @@ pre {
   color: var(--bad);
 }
 
+.callout textarea {
+  margin: 12px 0;
+  font-family: var(--mono);
+}
+
 /* Rows that open something */
 .quick,
 .listbtn,

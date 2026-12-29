@@ -144,7 +144,7 @@ function openDomainLesson(g) {
   topic((list.find(t => lvl(t) < 2) || list[0]).id);
 }
 
-const LESSON_FIELDS = ['Title', 'What & Why', 'Mnemonic', 'Commands', 'Practice task', 'Verification', 'Common mistakes', 'Exam tips'];
+const LESSON_FIELDS = ['Title', 'Understand', 'Remember', 'Commands', 'Hands-on task', 'Check your work', 'Common mistake', 'In the exam'];
 function editTopic(id) {
   const v = data(topicById.get(id));
   modal(

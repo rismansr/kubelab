@@ -109,7 +109,7 @@ curl -sI "http://$NODE_IP:$NODE_PORT" | head -1`, 'HTTP/1.1 200 OK'],
       ['Change a ClusterIP Service to NodePort.', "kubectl patch svc web -n lab -p '{\"spec\":{\"type\":\"NodePort\"}}'"]
     ],
     faults: [
-      ['provided port is already allocated', 'Another Service has that nodePort: kubectl get svc -A | grep PORT. In the lab, 30080 and 30443 belong to Traefik.'],
+      ['provided port is already allocated', 'Another Service has that nodePort: `kubectl get svc -A | grep PORT`. In the lab, 30080 and 30443 belong to Traefik.'],
       ['nodePort works on one node only', 'externalTrafficPolicy is Local, or a firewall blocks the other node.'],
       ['EXTERNAL-IP stays <pending>', 'Nothing in the cluster provides load balancers.']
     ],

@@ -39,15 +39,19 @@ const ic = name =>
   '"/></svg>';
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// Plain text from the content files, with commands, flags, paths and field names set as code
+// Plain text from the content files, with commands, flags, paths and field names set as code.
+// What the patterns cannot know (a whole command with a JSON argument) goes between backticks in the text.
+const ARGS =
+  '(?: (?:-n lab|-f [\\w-]+\\.yaml|-k DIR|--?[a-zA-Z][\\w-]*(?:=[\\w./*-]*\\w)?|nodes?(?:/NAME)?|pods|svc|rs|deployment|rolebinding|storageclass|current-context|DIR|NAME)(?![\\w/]))*';
 const CODE_IN_PROSE = new RegExp(
   [
+    '`[^`]+`',
     '--[a-z][\\w-]*(?:=[\\w./:-]*\\w)?', // --flag, --flag=value
     '(^|[^\\w/:.])/(?:etc|var|tmp|opt|usr|proc|sys)/[\\w./-]*\\w', // /etc/kubernetes/manifests (no lookbehind: Safari before 16.4 rejects it)
-    '\\b(?:kubectl|k) (?:api-resources|annotate|apply|auth can-i|config|cordon|create|debug|delete|describe|diff|drain|edit|exec|explain|expose|get|kustomize|label|logs|patch|port-forward|replace|rollout|run|scale|set|taint|top|uncordon|wait)\\b',
-    '\\bkubeadm (?:certs|config|init|join|reset|token|upgrade)\\b',
-    '\\bhelm (?:install|list|repo|rollback|search|show|template|uninstall|upgrade)\\b',
-    '\\b(?:sudo )?crictl(?: (?:images|inspect|logs|pods|ps)(?: -a)?)?\\b',
+    '\\b(?:kubectl|k) (?:api-resources|annotate|apply|auth can-i|config|cordon|create|debug|delete|describe|diff|drain|edit|exec|explain|expose|get|kustomize|label|logs|patch|port-forward|replace|rollout|run|scale|set|taint|top|uncordon|wait)\\b' + ARGS,
+    '\\bkubeadm (?:certs(?: renew [a-z.]*[a-z])?|config(?: print init-defaults)?|init|join|reset(?: -f)?|token|upgrade(?: (?:apply|node|plan))?)\\b',
+    '\\bhelm (?:install|list|repo|rollback|search|show|template|uninstall|upgrade(?: --install)?)\\b',
+    '\\b(?:sudo )?crictl(?: (?:images|inspect|logs|pods|ps)(?: -a)?(?: --name [a-z-]+)?)?\\b',
     '\\b(?:sudo )?journalctl(?: -u [a-z]+)?(?: -n \\d+)?\\b',
     '\\b(?:sudo )?systemctl(?: (?:daemon-reload|enable|restart|start|status|stop)(?: --now)?(?: (?:containerd|kubelet))?)?\\b',
     '\\b(?:etcdctl|etcdutl)(?: snapshot (?:restore|save|status))?\\b',
@@ -56,7 +60,7 @@ const CODE_IN_PROSE = new RegExp(
   ].join('|'),
   'g',
 );
-const prose = v => esc(v).replace(CODE_IN_PROSE, (m, before = '') => `${before}<code>${m.slice(before.length)}</code>`);
+const prose = v => esc(v).replace(CODE_IN_PROSE, (m, before = '') => `${before}<code>${m.slice(before.length).replace(/`/g, '')}</code>`);
 
 // ---- Lessons
 const topics = domains.flatMap((d, g) => d[4].map((v, j) => ({ id: g + '-' + j, g, v })));
