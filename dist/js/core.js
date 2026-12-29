@@ -47,7 +47,10 @@ const CODE_IN_PROSE = new RegExp(
     '\\b(?:kubectl|k) (?:api-resources|annotate|apply|auth can-i|config|cordon|create|debug|delete|describe|diff|drain|edit|exec|explain|expose|get|kustomize|label|logs|patch|port-forward|replace|rollout|run|scale|set|taint|top|uncordon|wait)\\b',
     '\\bkubeadm (?:certs|config|init|join|reset|token|upgrade)\\b',
     '\\bhelm (?:install|list|repo|rollback|search|show|template|uninstall|upgrade)\\b',
-    '\\b(?:crictl|journalctl|systemctl|etcdctl|etcdutl)\\b',
+    '\\b(?:sudo )?crictl(?: (?:images|inspect|logs|pods|ps)(?: -a)?)?\\b',
+    '\\b(?:sudo )?journalctl(?: -u [a-z]+)?(?: -n \\d+)?\\b',
+    '\\b(?:sudo )?systemctl(?: (?:daemon-reload|enable|restart|start|status|stop)(?: --now)?(?: (?:containerd|kubelet))?)?\\b',
+    '\\b(?:etcdctl|etcdutl)(?: snapshot (?:restore|save|status))?\\b',
     '\\b(?:spec|status|metadata|data)(?:\\.\\w+)+', // spec.template.metadata
     '\\b[a-z]+(?:[A-Z][a-z]+)+\\b(?!\\.\\w)', // maxSurge, storageClassName
   ].join('|'),
