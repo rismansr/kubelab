@@ -282,5 +282,50 @@ const taskDebrief = {
     'Node preparation combines a package install, an enabled service and persistent kernel settings.',
     "./prepare.sh\nssh WORKER\nsudo dpkg -i cri-dockerd.deb && sudo systemctl enable cri-docker.service\nprintf 'net.bridge.bridge-nf-call-iptables=1\\nnet.ipv6.conf.all.forwarding=1\\nnet.ipv4.ip_forward=1\\n' | sudo tee /etc/sysctl.d/99-runtime-<ns>.conf\nsudo sysctl --system",
     'systemctl is-enabled cri-docker.service and sysctl of each of the three keys.',
-    'Using sysctl -w only. The values are lost at reboot.']
+    'Using sysctl -w only. The values are lost at reboot.'],
+  'Priority for a critical workload': [
+    'Reading existing PriorityClasses, creating one with the right policy, and using it in a Pod template.',
+    'kubectl get priorityclass mid-<ns> -o jsonpath=\'{.value}\'   # 5000\nkubectl create priorityclass urgent-<ns> --value=10000 --preemption-policy=Never\nkubectl patch deploy api -p \'{"spec":{"template":{"spec":{"priorityClassName":"urgent-<ns>"}}}}\'\nkubectl rollout status deploy/api',
+    'The new Pods show the class and the number 10000 in .spec.priority.',
+    'Leaving out the preemption policy. The default evicts Pods with a lower value.'],
+  'Log sidecar': [
+    'A native sidecar is an init container with restartPolicy: Always. A shared volume carries the file.',
+    'kubectl edit deploy ledger\n# under spec.template.spec:\nvolumes:\n- name: logs\n  emptyDir: {}\ninitContainers:\n- name: shipper\n  image: busybox:1.36\n  restartPolicy: Always\n  command: ["sh", "-c", "tail -F /var/log/ledger/ledger.log"]\n  volumeMounts:\n  - {name: logs, mountPath: /var/log/ledger}\n# and in the container app:\n  volumeMounts:\n  - {name: logs, mountPath: /var/log/ledger}',
+    'The Pod shows 2/2, and kubectl logs deploy/ledger -c shipper prints the entries.',
+    'Forgetting the mount in app. The sidecar then watches an empty directory.'],
+  'Autoscaler scale-down policy': [
+    'The behavior section of an HPA: how long to wait and how fast to go.',
+    'kubectl edit hpa api\nbehavior:\n  scaleDown:\n    stabilizationWindowSeconds: 120\n    policies:\n    - type: Pods\n      value: 1\n      periodSeconds: 60',
+    'kubectl describe hpa api prints the scale-down policy.',
+    'Deleting the HPA and creating it again with kubectl autoscale, which has no flag for behavior and can lose the old limits.'],
+  'Weighted traffic split': [
+    'Weights in the backendRefs of an HTTPRoute.',
+    'apiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\nmetadata: {name: front}\nspec:\n  gatewayClassName: lab\n  listeners: [{name: http, protocol: HTTP, port: 80}]\n---\napiVersion: gateway.networking.k8s.io/v1\nkind: HTTPRoute\nmetadata: {name: split}\nspec:\n  parentRefs: [{name: front}]\n  hostnames: [split-<ns>.cka.test]\n  rules:\n  - backendRefs:\n    - {name: api, port: 80, weight: 80}\n    - {name: api-v2, port: 80, weight: 20}',
+    'Both conditions, Accepted and ResolvedRefs, are True under status.parents.',
+    'Two rules with one backend each. The first rule then takes every request.'],
+  'TLS for an Ingress': [
+    'A TLS Secret and the tls section of an Ingress.',
+    "kubectl create secret tls web-tls --cert=tls.crt --key=tls.key\nkubectl create ingress secure --class=lab --rule='tls-<ns>.cka.test/*=api:80,tls=web-tls'",
+    'kubectl describe ingress secure shows TLS: web-tls terminates tls-<ns>.cka.test.',
+    'A generic Secret. The keys must be tls.crt and tls.key, and the type kubernetes.io/tls.'],
+  'Claim that will not bind': [
+    'The three things that must fit between a claim and a volume: class, access mode, size.',
+    'kubectl get pv vol-<ns>   # RWO, 64Mi, class manual-<ns>\nkubectl get pvc reports -o yaml > reports.yaml\n# change ReadWriteMany to ReadWriteOnce, then\nkubectl replace --force -f reports.yaml\nkubectl get pvc reports',
+    'The claim shows Bound and the volume shows the claim.',
+    'Editing the claim in place, which is refused, or changing the volume, which the task forbids.'],
+  'Projected configuration': [
+    'One volume with several sources, and renaming a key into a sub-directory.',
+    'kubectl run bundle --image=busybox:1.36 --dry-run=client -o yaml --command -- sleep 86400 > bundle.yaml\n# add to the container:\n    volumeMounts:\n    - {name: all, mountPath: /etc/bundle, readOnly: true}\n# add to the Pod:\n  volumes:\n  - name: all\n    projected:\n      sources:\n      - configMap: {name: bundle-config}\n      - secret:\n          name: bundle-secret\n          items: [{key: password, path: private/password}]\nkubectl apply -f bundle.yaml',
+    'kubectl exec bundle -- cat /etc/bundle/private/password prints the value.',
+    'Writing secretName as in a normal Secret volume. In a projected source the field is name.'],
+  'Kubelet that keeps restarting': [
+    'A kubelet that starts and fails: the journal names the setting.',
+    "ssh WORKER\nsudo journalctl -u kubelet -n 30 --no-pager   # unable to load client CA file … cluster-ca.crt\nsudo ls /etc/kubernetes/pki\nsudo sed -i 's#cluster-ca.crt#ca.crt#' /var/lib/kubelet/config.yaml\nsudo systemctl restart kubelet",
+    'systemctl is-active kubelet stays active for a minute, and the node becomes Ready.',
+    'Restarting the kubelet again and again, or enabling it, without reading the journal.'],
+  'Pod without a shell': [
+    'Ephemeral debug containers and process sharing with --target.',
+    'kubectl debug sealed --image=busybox:1.36 --target=app -c probe -- sleep 3600\nkubectl exec sealed -c probe -- ps > procs.txt',
+    'procs.txt contains /pause next to the sleep of the debug container.',
+    'Leaving out --target. ps then shows only the debug container.']
 };

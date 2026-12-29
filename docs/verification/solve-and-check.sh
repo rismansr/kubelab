@@ -362,13 +362,85 @@ solve_55() { if [ -n "$RUNTIME" ]; then
   $HW "printf 'net.bridge.bridge-nf-call-iptables = 1\nnet.ipv6.conf.all.forwarding = 1\nnet.ipv4.ip_forward = 1\n' | sudo tee /etc/sysctl.d/99-runtime-$NS.conf >/dev/null; sudo sysctl -p /etc/sysctl.d/99-runtime-$NS.conf"
   fi; }
 
+# 56 PriorityClass with twice the value of mid-<ns>, no preemption
+solve_56() { kubectl create priorityclass "urgent-$NS" --value=10000 --preemption-policy=Never
+             kubectl -n $NS patch deploy api -p '{"spec":{"template":{"spec":{"priorityClassName":"urgent-'"$NS"'"}}}}'; }
+# 57 native sidecar that prints a log file
+solve_57() { kubectl -n $NS patch deploy ledger -p '{"spec":{"template":{"spec":{"volumes":[{"name":"logs","emptyDir":{}}],
+  "containers":[{"name":"app","volumeMounts":[{"name":"logs","mountPath":"/var/log/ledger"}]}],
+  "initContainers":[{"name":"shipper","image":"busybox:1.36","restartPolicy":"Always","command":["sh","-c","tail -F /var/log/ledger/ledger.log"],"volumeMounts":[{"name":"logs","mountPath":"/var/log/ledger"}]}]}}}}'; }
+# 58 HPA scale-down behavior
+solve_58() { kubectl -n $NS patch hpa api --type=merge -p '{"spec":{"behavior":{"scaleDown":{"stabilizationWindowSeconds":120,"policies":[{"type":"Pods","value":1,"periodSeconds":60}]}}}}'; }
+# 59 weighted HTTPRoute
+solve_59() { kubectl -n $NS apply -f - <<EOF
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: front}
+spec:
+  gatewayClassName: lab
+  listeners: [{name: http, protocol: HTTP, port: 80}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: split}
+spec:
+  parentRefs: [{name: front}]
+  hostnames: [split-$NS.cka.test]
+  rules:
+  - backendRefs:
+    - {name: api, port: 80, weight: 80}
+    - {name: api-v2, port: 80, weight: 20}
+EOF
+}
+# 60 TLS Secret and Ingress
+solve_60() { kubectl -n $NS create secret tls web-tls --cert=tls.crt --key=tls.key
+             kubectl -n $NS create ingress secure --class=lab --rule="tls-$NS.cka.test/*=api:80,tls=web-tls"; }
+# 61 claim with the wrong access mode: delete and create again (the finalizer needs a controller, which the sandbox lacks)
+solve_61() { kubectl -n $NS delete pvc reports --wait=false
+  [ -n "$RUNTIME" ] || kubectl -n $NS patch pvc reports --type=merge -p '{"metadata":{"finalizers":null}}'
+  kubectl -n $NS wait --for=delete pvc/reports --timeout=30s
+  kubectl -n $NS apply -f - <<EOF
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: reports}
+spec: {accessModes: [ReadWriteOnce], storageClassName: manual-$NS, resources: {requests: {storage: 64Mi}}}
+EOF
+}
+# 62 projected volume
+solve_62() { kubectl -n $NS apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata: {name: bundle}
+spec:
+  containers:
+  - name: bundle
+    image: busybox:1.36
+    command: [sleep, "86400"]
+    volumeMounts: [{name: all, mountPath: /etc/bundle, readOnly: true}]
+  volumes:
+  - name: all
+    projected:
+      sources:
+      - configMap: {name: bundle-config}
+      - secret: {name: bundle-secret, items: [{key: password, path: private/password}]}
+EOF
+}
+# 63 wrong CA path in the kubelet configuration
+solve_63() { if [ -n "$RUNTIME" ]; then $HW "sudo sed -i 's#cluster-ca.crt#ca.crt#' /var/lib/kubelet/config.yaml; sudo systemctl reset-failed kubelet; sudo systemctl restart kubelet"; else echo n1 > node.txt; fi; }
+# 64 ephemeral debug container
+solve_64() { kubectl -n $NS debug sealed --image=busybox:1.36 --target=app -c probe -- sleep 3600
+  if [ -n "$RUNTIME" ]; then
+    for _ in $(seq 1 24); do kubectl -n $NS exec sealed -c probe -- ps > procs.txt 2>/dev/null && break; sleep 5; done
+  else echo '    1 65535     0:00 /pause' > procs.txt; fi; }
+
 if [ -n "$RUNTIME" ]; then
-  # faults live in break.sh; inject both, then wait for the worker to be reported NotReady
-  for id in 41 42; do NS=$(ns "$id"); export NS GROUP; ( cd "$R/$NS" && ./break.sh ) || echo "break $id failed" >&2; done
+  # faults live in break.sh; inject them, then wait for the worker to be reported NotReady. 63 and 41 break the kubelet of the
+  # same worker (the app never draws both), so 63 goes first here and is repaired before the tasks that need that worker.
+  for id in 63 41 42; do NS=$(ns "$id"); export NS GROUP; ( cd "$R/$NS" && ./break.sh ) || echo "break $id failed" >&2; done
   for _ in $(seq 1 30); do grep -q NotReady <<<"$(kubectl get nodes --no-headers)" && break; sleep 5; done
 fi
 before="$(run_checks)"
-for id in $(seq 0 $(( N - 1 ))); do
+for id in 63 $(seq 0 $(( N - 1 ))); do
   NS=$(ns "$id"); export NS GROUP
   if declare -F "solve_$id" >/dev/null; then ( cd "$R/$NS" && "solve_$id" ) >"$PWD/$R/solve-$id.log" 2>&1 || { echo "solve_$id exited non-zero" >&2; tail -5 "$PWD/$R/solve-$id.log" >&2; }; fi
 done

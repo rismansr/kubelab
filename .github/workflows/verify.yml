@@ -72,7 +72,7 @@ jobs:
       - name: Strict schema validation against the pinned Kubernetes minor
         run: kubernetes-validate --strict -k "$K8S_MINOR" out/yaml/*.yaml
       - name: shellcheck generated scripts and the harness
-        run: shellcheck -S warning out/setup-all.sh out/check-all.sh out/setup-20.sh out/check-20.sh out/cleanup.sh out/lesson-setup/*.sh docs/verification/lesson-setup-check.sh docs/verification/solve-and-check.sh docs/verification/sandbox.sh docs/verification/ci-changes.sh
+        run: shellcheck -S warning out/setup-all.sh out/check-all.sh out/setup-20.sh out/check-20.sh out/cleanup.sh out/lesson-setup/*.sh docs/verification/lesson-setup-check.sh docs/verification/lesson-solution-check.sh docs/verification/solve-and-check.sh docs/verification/sandbox.sh docs/verification/ci-changes.sh
       - name: UI smoke test
         run: |
           # no --with-deps: the runner image already has Chrome's system libraries, and on ubuntu-26.04 image
@@ -113,6 +113,13 @@ jobs:
           # each lesson's Lab setup and clean-up (the ones that need no ssh), in a fresh directory, against the same sandbox
           mkdir -p "$RUNNER_TEMP/l" && cd "$RUNNER_TEMP/l"
           bash "$GITHUB_WORKSPACE/docs/verification/lesson-setup-check.sh" "$RUNNER_TEMP/out" "$GITHUB_WORKSPACE"
+      - name: Worked solutions of all lessons, in course order, against a fresh sandbox
+        run: |
+          export PATH="$HOME/tools:$PATH"
+          mkdir -p "$RUNNER_TEMP/s/run"
+          KC=$(TOOLS="$HOME/tools" WORK="$RUNNER_TEMP/s" bash "$GITHUB_WORKSPACE/docs/verification/sandbox.sh" | tail -1)
+          export KUBECONFIG="$KC"
+          cd "$RUNNER_TEMP/s/run" && bash "$GITHUB_WORKSPACE/docs/verification/lesson-solution-check.sh" "$RUNNER_TEMP/out"
   kind:
     # ~10 min: only on manual/monthly runs, or on a PR whose generated exam scripts, kind harness or this
     # workflow changed (docs/verification/ci-changes.sh). Never on push: the PR run gates the merge.
@@ -172,6 +179,11 @@ jobs:
           kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
           kubectl -n kube-system patch deploy metrics-server --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
           kubectl wait --for=condition=Ready nodes --all --timeout=300s
+          # the same Gateway API kinds as the sandbox, so the objects of the Gateway tasks are created and checked for real;
+          # there is no controller behind them, so their status outcomes stay unproven (KNOWN_UNPROVEN below)
+          for r in gateways gatewayclasses httproutes; do
+            kubectl apply --server-side -f "https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.4.0/config/crd/standard/gateway.networking.k8s.io_$r.yaml"
+          done
           # the kind node image has no sudo, no etcdctl and no etcdutl: add them so ssh-style commands work unchanged
           for n in $(kind get nodes); do
             docker exec "$n" bash -c 'printf "#!/bin/sh\nexec \"\$@\"\n" > /usr/local/bin/sudo; chmod +x /usr/local/bin/sudo'
@@ -187,7 +199,7 @@ jobs:
           CP="kindssh kind-control-plane"; W="kindssh kind-worker"
           bash "$RUNNER_TEMP/out/setup-all.sh" "$CTX" "$CP" "$W"
           set -o pipefail
-          RUNTIME=1 NODE1=kind-worker NODE2=kind-worker3 HARNESS_CP="$CP" HARNESS_W="$W" KNOWN_UNPROVEN="13.1,14.0,14.1" \
+          RUNTIME=1 NODE1=kind-worker NODE2=kind-worker3 HARNESS_CP="$CP" HARNESS_W="$W" KNOWN_UNPROVEN="13.1,14.0,14.1,60.1" \
             bash "$GITHUB_WORKSPACE/docs/verification/solve-and-check.sh" "$RUNNER_TEMP/out/check-all.sh" cka-test0001 "$CTX" | tee "$RUNNER_TEMP/kind-result.txt"
       - name: Trace of the failing clauses (cluster state after the run)
         if: always()

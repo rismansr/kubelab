@@ -49,6 +49,19 @@ examCases.push(
   [0, "Container runtime package and kernel settings", "On the worker node, run ./prepare.sh in the task directory: it saves the cri-dockerd package as cri-dockerd.deb in the home directory of the login user on the worker. Install that package. The lab has no Docker daemon, so the cri-docker service cannot run here: the installed package and its enabled service are the task. Then set these kernel parameters persistently in /etc/sysctl.d/99-runtime-<ns>.conf and apply them now without a reboot: net.bridge.bridge-nf-call-iptables=1, net.ipv6.conf.all.forwarding=1 and net.ipv4.ip_forward=1.", "The cri-dockerd package is installed and the cri-docker service is enabled on the worker.", "The sysctl file holds the three settings and the running kernel has the same values.", "ssh <worker>\nsudo dpkg -i cri-dockerd.deb\nsystemctl is-enabled cri-docker.service\nsudo sysctl --system\nsysctl net.ipv6.conf.all.forwarding", "runtimepkg"]
 );
 
+// ---- Added with the 2027 content review (ids 56-64; append only)
+examCases.push(
+  [1, "Priority for a critical workload", "Two PriorityClasses exist for this task: low-<ns> and mid-<ns>. Create a third named urgent-<ns> with exactly twice the value of mid-<ns>. It must never evict other Pods. Let the api Deployment use it.", "urgent-<ns> has twice the value of mid-<ns> and does not preempt.", "The Pod template of api uses urgent-<ns> and the rollout completes.", "kubectl get priorityclass --sort-by=.value\nkubectl get pods -l app=api -o custom-columns=POD:.metadata.name,CLASS:.spec.priorityClassName,VALUE:.spec.priority", "api prio"],
+  [1, "Log sidecar", "The ledger Deployment writes its log only to the file /var/log/ledger/ledger.log inside the container app. Add a native sidecar named shipper to it (busybox:1.36, an init container that keeps running) that prints the file with tail -F. Share the log directory through an emptyDir volume named logs. Do not change the image or the command of app.", "The Pod template has the shipper sidecar, and both containers mount the emptyDir logs at /var/log/ledger.", "The rollout completes and kubectl logs of the shipper container shows the ledger entries.", "kubectl get deploy ledger -o yaml\nkubectl rollout status deploy/ledger\nkubectl logs deploy/ledger -c shipper --tail=3", "ledger"],
+  [1, "Autoscaler scale-down policy", "The HorizontalPodAutoscaler api removes Pods too quickly after a peak. Change it so that it waits until the load has been low for 2 minutes, and then removes at most one Pod each minute. Keep its target, its minimum and its maximum.", "The scale-down window is 120 seconds and one Pod may be removed per 60 seconds.", "The HPA still targets api at 60% CPU with 2 to 6 replicas.", "kubectl get hpa api -o yaml\nkubectl describe hpa api", "api hpa"],
+  [2, "Weighted traffic split", "The Services api and api-v2 run two versions of one application. Create a Gateway named front with the GatewayClass lab and an HTTP listener on port 80. Create an HTTPRoute named split for the host split-<ns>.cka.test that sends 80% of the requests to api and 20% to api-v2, both on port 80.", "The Gateway front and the HTTPRoute split exist with the requested class, listener, host, backends and weights.", "The route is attached: its parent status shows Accepted and ResolvedRefs as True.", "kubectl get gateway front -o yaml\nkubectl describe httproute split", "api svc apiv2"],
+  [2, "TLS for an Ingress", "The task directory holds a certificate and its key, tls.crt and tls.key. Store them in a TLS Secret named web-tls. Create an Ingress named secure with the class lab that serves https://tls-<ns>.cka.test/ from the api Service on port 80 with that certificate. Use path type Prefix.", "The Secret web-tls has the type kubernetes.io/tls and holds the given certificate.", "The Ingress names the class, the host, the backend and the Secret for that host.", "kubectl get secret web-tls -o yaml\nkubectl get ingress secure -o yaml\ncurl -k --resolve tls-<ns>.cka.test:30443:<node-ip> https://tls-<ns>.cka.test:30443/", "api svc tlsfiles"],
+  [3, "Claim that will not bind", "The claim reports stays Pending although the volume vol-<ns> was made for it. Find the reason. Correct the claim so that it binds to that volume. Keep the name of the claim and do not change the volume.", "The claim reports asks for an access mode, size and class that vol-<ns> offers.", "The claim is Bound to vol-<ns>.", "kubectl describe pvc reports\nkubectl get pv vol-<ns> -o yaml\nkubectl get pvc reports -o wide", "stuckclaim"],
+  [3, "Projected configuration", "The ConfigMap bundle-config and the Secret bundle-secret exist. Create a Pod named bundle (busybox:1.36, command sleep 86400) that mounts both through one projected volume at /etc/bundle, read-only. The key password of the Secret must appear as the file private/password.", "The Pod has one projected volume with both sources, mounted read-only at /etc/bundle.", "The container can read /etc/bundle/mode and /etc/bundle/private/password.", "kubectl get pod bundle -o yaml\nkubectl exec bundle -- find /etc/bundle -follow -type f", "bundle"],
+  [4, "Kubelet that keeps restarting", "Run ./break.sh in the task directory and wait until a worker reports NotReady. This time the kubelet does not stay up when you start it. Find the wrong setting on the node, correct it, and bring the node back.", "The kubelet configuration is correct and the service is active.", "The node reports Ready in the API.", "kubectl get nodes\nssh <worker> sudo journalctl -u kubelet -n 30 --no-pager", "badkubeletconfig"],
+  [4, "Pod without a shell", "The image of the Pod sealed has no shell, so kubectl exec cannot help. Without restarting or replacing the Pod, add a debug container named probe (busybox:1.36, command sleep 3600) that sees the processes of the container app. Save the output of ps from probe in procs.txt in the task directory.", "The Pod sealed has an ephemeral container probe that targets app.", "procs.txt lists the pause process of app.", "kubectl get pod sealed -o jsonpath='{.spec.ephemeralContainers}'\ncat procs.txt", "sealed"]
+);
+
 // Difficulty weights (default 5). Inside each domain the weights are normalised to the official domain percentage.
 const examMeta = {
   "Cluster-wide node reader": {w: 5}, "Node prerequisites audit": {w: 4, node: true}, "Control-plane endpoint inventory": {w: 4}, "CSI driver inventory": {w: 4}, "Helm upgrade and rollback": {w: 6}, "Kustomize image overlay": {w: 5},
@@ -63,7 +76,9 @@ const examMeta = {
   "Staging overlay": {w: 5}, "Dynamic volume provisioning": {w: 5}, "Storage retention policy": {w: 5},
   "Service with no backends": {w: 6}, "Stalled rollout": {w: 5}, "Unschedulable Pod": {w: 6},
   "Node agent DaemonSet": {w: 6}, "Operator install": {w: 6}, "CoreDNS rewrite": {w: 6}, "Worker join command": {w: 5, node: true}, "Control-plane join command": {w: 6, node: true},
-  "Container runtime package and kernel settings": {w: 5, node: true}
+  "Container runtime package and kernel settings": {w: 5, node: true},
+  "Priority for a critical workload": {w: 5}, "Log sidecar": {w: 6}, "Autoscaler scale-down policy": {w: 5}, "Weighted traffic split": {w: 7}, "TLS for an Ingress": {w: 5},
+  "Claim that will not bind": {w: 5}, "Projected configuration": {w: 5}, "Kubelet that keeps restarting": {w: 8, node: true}, "Pod without a shell": {w: 5}
 };
 const examWeight = title => examMeta[title]?.w ?? 5;
 const examNeedsNode = title => !!examMeta[title]?.node;
@@ -118,6 +133,44 @@ const fixtureExtra = {
       '[ -n "$W" ] || { echo "Re-run setup with a worker ssh command as third argument, or save the cri-dockerd package on the worker yourself." >&2; exit 1; }',
       "$W '" + remote + "'", 'echo "Saved cri-dockerd.deb in the home directory of the login user on the worker."', 'PREPARE', '} > prepare.sh', 'chmod +x prepare.sh');
   },
+  // prio: two user classes to compare with. apply keeps a second run of setup harmless.
+  prio(lines, e, ns) {
+    for (const [n, v] of [['low', 1000], ['mid', 5000]]) lines.push("k apply -f - <<'RESOURCE'", JSON.stringify({apiVersion: 'scheduling.k8s.io/v1', kind: 'PriorityClass', metadata: {name: n + '-' + ns}, value: v, description: 'KubeLab mock exam'}), 'RESOURCE');
+  },
+  ledger(lines) {
+    const dep = {apiVersion: 'apps/v1', kind: 'Deployment', metadata: {name: 'ledger'}, spec: {replicas: 1, selector: {matchLabels: {app: 'ledger'}}, template: {metadata: {labels: {app: 'ledger'}}, spec: {containers: [{name: 'app', image: 'busybox:1.36', command: ['sh', '-c', 'mkdir -p /var/log/ledger; n=0; while true; do n=$((n+1)); echo "entry $n" >> /var/log/ledger/ledger.log; sleep 5; done']}]}}}};
+    lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify(dep), 'RESOURCE');
+  },
+  hpa(lines) {
+    const h = {apiVersion: 'autoscaling/v2', kind: 'HorizontalPodAutoscaler', metadata: {name: 'api'}, spec: {scaleTargetRef: {apiVersion: 'apps/v1', kind: 'Deployment', name: 'api'}, minReplicas: 2, maxReplicas: 6, metrics: [{type: 'Resource', resource: {name: 'cpu', target: {type: 'Utilization', averageUtilization: 60}}}]}};
+    lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify(h), 'RESOURCE');
+  },
+  apiv2(lines) {
+    const dep = {apiVersion: 'apps/v1', kind: 'Deployment', metadata: {name: 'api-v2'}, spec: {replicas: 1, selector: {matchLabels: {app: 'api-v2'}}, template: {metadata: {labels: {app: 'api-v2'}}, spec: {containers: [{name: 'web', image: 'nginx:stable-alpine'}]}}}},
+      svc = {apiVersion: 'v1', kind: 'Service', metadata: {name: 'api-v2'}, spec: {selector: {app: 'api-v2'}, ports: [{port: 80}]}};
+    for (const o of [dep, svc]) lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify(o), 'RESOURCE');
+  },
+  tlsfiles(lines) {
+    lines.push('[ -s tls.crt ] || openssl req -x509 -nodes -newkey rsa:2048 -days 30 -keyout tls.key -out tls.crt -subj "/CN=tls-$NS.cka.test" 2>/dev/null');
+  },
+  // The claim asks for ReadWriteMany; the volume offers ReadWriteOnce.
+  stuckclaim(lines, e, ns) {
+    const pv = {apiVersion: 'v1', kind: 'PersistentVolume', metadata: {name: 'vol-' + ns}, spec: {capacity: {storage: '64Mi'}, accessModes: ['ReadWriteOnce'], persistentVolumeReclaimPolicy: 'Retain', storageClassName: 'manual-' + ns, hostPath: {path: '/tmp/vol-' + ns}}},
+      pvc = {apiVersion: 'v1', kind: 'PersistentVolumeClaim', metadata: {name: 'reports'}, spec: {accessModes: ['ReadWriteMany'], storageClassName: 'manual-' + ns, resources: {requests: {storage: '64Mi'}}}};
+    lines.push("k apply -f - <<'RESOURCE'", JSON.stringify(pv), 'RESOURCE', "k -n \"$NS\" get pvc reports >/dev/null 2>&1 || k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify(pvc), 'RESOURCE');
+  },
+  bundle(lines) {
+    for (const o of [{apiVersion: 'v1', kind: 'ConfigMap', metadata: {name: 'bundle-config'}, data: {mode: 'blue'}}, {apiVersion: 'v1', kind: 'Secret', metadata: {name: 'bundle-secret'}, stringData: {password: 'lab-only'}}]) lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify(o), 'RESOURCE');
+  },
+  sealed(lines) {
+    lines.push("k -n \"$NS\" get pod sealed >/dev/null 2>&1 || k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify({apiVersion: 'v1', kind: 'Pod', metadata: {name: 'sealed'}, spec: {containers: [{name: 'app', image: 'registry.k8s.io/pause:3.10.2'}]}}), 'RESOURCE');
+  },
+  // A wrong CA path in the kubelet configuration: the service starts, fails and is restarted by systemd, over and over.
+  badkubeletconfig(lines) {
+    lines.push("{ printf '%s\\n' '#!/usr/bin/env bash' 'set -e' \"W='$W'\"; cat <<'BREAK'",
+      '[ -n "$W" ] || { echo "Re-run setup with a worker ssh command as third argument, or change clientCAFile in /var/lib/kubelet/config.yaml on a worker yourself." >&2; exit 1; }',
+      '$W hostname > node.txt', '$W "sudo sed -i \'s#clientCAFile: /etc/kubernetes/pki/ca.crt#clientCAFile: /etc/kubernetes/pki/cluster-ca.crt#\' /var/lib/kubelet/config.yaml; sudo systemctl restart kubelet" || true', 'echo "Fault injected on $(cat node.txt)."', 'BREAK', '} > break.sh', 'chmod +x break.sh');
+  },
   denyall(lines) {
     const np = {apiVersion: 'networking.k8s.io/v1', kind: 'NetworkPolicy', metadata: {name: 'deny-all'}, spec: {podSelector: {matchLabels: {app: 'api'}}, policyTypes: ['Ingress']}};
     lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'", JSON.stringify(np), 'RESOURCE');
@@ -131,6 +184,9 @@ function cleanupExtra(e) {
   if (has('Operator install')) out.push('kubectl delete crd backups.' + e.key + '.lab.example --ignore-not-found');
   if (has('CoreDNS rewrite')) { const q = ns('CoreDNS rewrite'); out.push("cf=$(kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' | grep -v 'legacy\\." + q + "\\.svc'); [ -n \"$cf\" ] && kubectl -n kube-system create cm coredns --from-literal=Corefile=\"$cf\" --dry-run=client -o yaml | kubectl replace -f - || true"); }
   if (has('Worker join command') || has('Control-plane join command')) out.push('# On the control plane: kubeadm token list; kubeadm token delete <id> for the tokens you created (they also expire by themselves)');
+  if (has('Priority for a critical workload')) { const q = ns('Priority for a critical workload'); out.push('kubectl delete priorityclass low-' + q + ' mid-' + q + ' urgent-' + q + ' --ignore-not-found'); }
+  if (has('Claim that will not bind')) out.push('kubectl delete pv vol-' + ns('Claim that will not bind') + ' --ignore-not-found');
+  if (has('Kubelet that keeps restarting')) out.push('# On the worker: confirm /var/lib/kubelet/config.yaml has clientCAFile: /etc/kubernetes/pki/ca.crt');
   if (has('Pre-provisioned volume')) out.push('kubectl delete pv pv-' + ns('Pre-provisioned volume') + ' --ignore-not-found');
   if (has('etcd backup and restore')) out.push('# On the control plane: sudo rm -rf /var/lib/cka-backup/' + ns('etcd backup and restore') + '.db /var/lib/etcd-restore-' + ns('etcd backup and restore'));
   if (has('Container runtime package and kernel settings')) out.push('# On the worker: sudo dpkg -P cri-dockerd; sudo rm -f ~/cri-dockerd.deb /etc/sysctl.d/99-runtime-' + ns('Container runtime package and kernel settings') + '.conf; sudo sysctl -w net.ipv6.conf.all.forwarding=0');
@@ -249,6 +305,24 @@ const examChecks = {
     String.raw`[ -s b.log ] && ! grep -q 'from-a' b.log`],
   "Policy blocks the backend": [String.raw`[ "$(jp netpol allow-client -o jsonpath='{.spec.podSelector.matchLabels.app}:{.spec.ingress[0].from[0].podSelector.matchLabels.role}:{.spec.ingress[0].ports[0].port}')" = api:client:80 ]`,
     String.raw`jp netpol deny-all >/dev/null && rt bash -c 'kubectl -n $NS exec client -- wget -T 3 -qO /dev/null http://api'`],
+  "Priority for a critical workload": [String.raw`m=$(kubectl get priorityclass mid-$NS -o jsonpath='{.value}'); [ "$(kubectl get priorityclass urgent-$NS -o jsonpath='{.value}:{.preemptionPolicy}')" = "$((m * 2)):Never" ]`,
+    String.raw`[ "$(jp deploy api -o jsonpath='{.spec.template.spec.priorityClassName}')" = urgent-$NS ] && rt kubectl -n $NS rollout status deploy/api --timeout=60s`],
+  "Log sidecar": [String.raw`[ "$(jp deploy ledger -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="shipper")].restartPolicy}:{.spec.template.spec.initContainers[?(@.name=="shipper")].image}')" = Always:busybox:1.36 ] && [ "$(jp deploy ledger -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="shipper")].volumeMounts[?(@.name=="logs")].mountPath}:{.spec.template.spec.containers[?(@.name=="app")].volumeMounts[?(@.name=="logs")].mountPath}')" = /var/log/ledger:/var/log/ledger ] && jp deploy ledger -o jsonpath='{.spec.template.spec.volumes[?(@.name=="logs")]}' | grep -q emptyDir`,
+    String.raw`[ "$(jp deploy ledger -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="shipper")].name}')" = shipper ] && [ "$(jp deploy ledger -o jsonpath='{.spec.template.spec.containers[?(@.name=="app")].image}')" = busybox:1.36 ] && rt bash -c 'kubectl -n $NS rollout status deploy/ledger --timeout=60s && kubectl -n $NS logs deploy/ledger -c shipper --tail=20 | grep -q entry'`],
+  "Autoscaler scale-down policy": [String.raw`[ "$(jp hpa api -o jsonpath='{.spec.behavior.scaleDown.stabilizationWindowSeconds}')" = 120 ] && [ "$(jp hpa api -o jsonpath='{.spec.behavior.scaleDown.policies[*].type}:{.spec.behavior.scaleDown.policies[*].value}:{.spec.behavior.scaleDown.policies[*].periodSeconds}')" = Pods:1:60 ]`,
+    String.raw`[ "$(jp hpa api -o jsonpath='{.spec.minReplicas}/{.spec.maxReplicas}/{.spec.metrics[0].resource.target.averageUtilization}/{.spec.scaleTargetRef.name}')" = 2/6/60/api ] && [ -n "$(jp hpa api -o jsonpath='{.spec.behavior.scaleDown.policies[0].type}')" ]`],
+  "Weighted traffic split": [String.raw`[ "$(jp gateway front -o jsonpath='{.spec.gatewayClassName}:{.spec.listeners[0].port}:{.spec.listeners[0].protocol}')" = lab:80:HTTP ] && [ "$(jp httproute split -o jsonpath='{.spec.parentRefs[0].name}:{.spec.hostnames[0]}')" = "front:split-$NS.cka.test" ] && [ "$(jp httproute split -o jsonpath='{range .spec.rules[0].backendRefs[*]}{.name}={.weight}:{.port}{"\n"}{end}' | sort | tr '\n' ' ')" = "api-v2=20:80 api=80:80 " ]`,
+    String.raw`jp httproute split >/dev/null && rt bash -c '[ "$(kubectl -n $NS get httproute split -o jsonpath="{.status.parents[0].conditions[?(@.type==\"Accepted\")].status}{.status.parents[0].conditions[?(@.type==\"ResolvedRefs\")].status}")" = TrueTrue ]'`],
+  "TLS for an Ingress": [String.raw`[ "$(jp secret web-tls -o jsonpath='{.type}')" = kubernetes.io/tls ] && [ "$(jp secret web-tls -o jsonpath='{.data.tls\.crt}' | base64 -d)" = "$(cat tls.crt)" ]`,
+    String.raw`[ "$(jp ingress secure -o jsonpath='{.spec.ingressClassName}:{.spec.rules[0].host}:{.spec.rules[0].http.paths[0].path}:{.spec.rules[0].http.paths[0].pathType}:{.spec.rules[0].http.paths[0].backend.service.name}:{.spec.rules[0].http.paths[0].backend.service.port.number}')" = "lab:tls-$NS.cka.test:/:Prefix:api:80" ] && [ "$(jp ingress secure -o jsonpath='{.spec.tls[0].hosts[0]}:{.spec.tls[0].secretName}')" = "tls-$NS.cka.test:web-tls" ]`],
+  "Claim that will not bind": [String.raw`[ "$(jp pvc reports -o jsonpath='{.spec.accessModes[*]}:{.spec.storageClassName}')" = "ReadWriteOnce:manual-$NS" ] && [ "$(kubectl get pv vol-$NS -o jsonpath='{.spec.accessModes[*]}')" = ReadWriteOnce ]`,
+    String.raw`[ "$(jp pvc reports -o jsonpath='{.spec.accessModes[*]}')" = ReadWriteOnce ] && rt bash -c '[ "$(kubectl -n $NS get pvc reports -o jsonpath="{.status.phase}:{.spec.volumeName}")" = "Bound:vol-$NS" ]'`],
+  "Projected configuration": [String.raw`jp pod bundle -o jsonpath='{range .spec.volumes[*]}{.projected.sources[*].configMap.name}:{.projected.sources[*].secret.name}{"\n"}{end}' | grep -qx bundle-config:bundle-secret && [ "$(jp pod bundle -o jsonpath='{.spec.containers[0].volumeMounts[?(@.mountPath=="/etc/bundle")].readOnly}')" = true ]`,
+    String.raw`jp pod bundle -o jsonpath='{.spec.volumes[*].projected.sources[*].secret.items[*].path}' | grep -qx private/password && rt bash -c '[ "$(kubectl -n $NS exec bundle -- cat /etc/bundle/mode)" = blue ] && [ "$(kubectl -n $NS exec bundle -- cat /etc/bundle/private/password)" = lab-only ]'`],
+  "Kubelet that keeps restarting": [String.raw`[ -n "$W" ] || exit 99; $W "sudo grep -q 'clientCAFile: /etc/kubernetes/pki/ca.crt\$' /var/lib/kubelet/config.yaml" && [ "$($W 'systemctl is-active kubelet')" = active ]`,
+    String.raw`[ -s node.txt ] && [ "$(kubectl get node "$(cat node.txt)" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')" = True ]`],
+  "Pod without a shell": [String.raw`[ "$(jp pod sealed -o jsonpath='{.spec.ephemeralContainers[?(@.name=="probe")].image}:{.spec.ephemeralContainers[?(@.name=="probe")].targetContainerName}')" = busybox:1.36:app ]`,
+    String.raw`[ -s procs.txt ] && grep -q pause procs.txt`],
   "Node agent DaemonSet": [String.raw`[ "$(jp ds node-agent -o jsonpath='{.spec.template.spec.initContainers[0].name}')" = prep ] && [ "$(jp ds node-agent -o jsonpath='{.spec.template.spec.initContainers[0].volumeMounts[0].name}{.spec.template.spec.containers[0].volumeMounts[0].name}')" = workwork ] && kubectl -n $NS get ds node-agent -o yaml | grep -q 'emptyDir:' && jp ds node-agent -o jsonpath='{.spec.template.spec.tolerations[*].key}' | grep -q node-role.kubernetes.io/control-plane`,
     String.raw`jp ds node-agent >/dev/null && rt bash -c 'd=$(kubectl -n $NS get ds node-agent -o jsonpath={.status.desiredNumberScheduled}); [ "$d" -gt 0 ] && [ "$d" = "$(kubectl -n $NS get ds node-agent -o jsonpath={.status.numberReady})" ] && kubectl -n $NS exec ds/node-agent -- test -f /work/ready'`],
   "Operator install": [String.raw`[ "$(helm status backup-operator -n $NS -o json | tr -d ' \n' | sed 's/.*"status":"\([a-z-]*\)".*/\1/')" = deployed ] && [ "$(kubectl get crd backups.$GROUP -o jsonpath='{.status.conditions[?(@.type=="Established")].status}')" = True ]`,
@@ -289,16 +363,4 @@ function gradeScript(e) {
   });
   L.push('echo', 'echo "SKIP = needs ssh arguments. Mark skipped outcomes by hand."', 'echo "RESULT_JSON={${RESULT%,}}"');
   return L.join('\n') + '\n';
-}
-function downloadGrader() {
-  const url = URL.createObjectURL(new Blob([gradeScript(state.exam)], {type: 'text/plain'}));
-  const a = document.createElement('a'); a.href = url; a.download = state.exam.key + '-check.sh'; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-function applyGrades() {
-  const e = state.exam, text = $('#grades').value, m = text.match(/\{[^{}]*\}/);
-  let d; try { d = JSON.parse(m ? m[0] : text); } catch { return notice('Import failed', 'Paste the RESULT_JSON line printed by the check script.'); }
-  let n = 0;
-  for (const [k, v] of Object.entries(d)) if (/^\d{1,2}-[01]$/.test(k) && typeof v === 'boolean' && +k.split('-')[0] < e.order.length) { e.grades[k] = v; n++; }
-  save(); render(); notice('Results applied', n + ' outcomes were filled in. Review them and mark any skipped outcome yourself.');
 }

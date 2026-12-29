@@ -2,8 +2,10 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const D = path.resolve(__dirname, '../../dist') + '/';
 const ctx = { crypto: require('crypto').webcrypto, console }; vm.createContext(ctx);
-vm.runInContext(['data.js', 'extra.js', 'topics-more.js', 'exam.js', 'exam-extra.js', 'concepts.js', 'quiz-data.js', 'debrief-data.js', 'evidence-data.js', 'library-data.js'].map(f => fs.readFileSync(D + f, 'utf8')).join('\n') +
-  ';globalThis.o={concepts,conceptParts,conceptObjects,conceptFlows,domains,examCases,examChecks,examMeta,allocation,examNeedsNode,targetVersion,manifests,yamlNames,yamlNotes,quizBank,taskDebrief,evidenceCases,lessonExtras,lessonSetup,competencies,errorGuide,incidents,releaseNotes,docDrills,glossary}', ctx);
+// The content scripts, in the order the page loads them. Interface scripts carry "defer" in index.html and need a browser.
+const dataFiles = [...fs.readFileSync(D + 'index.html', 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => f !== 'local-edits.js');
+vm.runInContext(dataFiles.map(f => fs.readFileSync(D + f, 'utf8')).join('\n') +
+  ';globalThis.o={concepts,conceptParts,conceptObjects,conceptFlows,domains,examCases,examChecks,examMeta,allocation,examNeedsNode,targetVersion,manifests,yamlNames,yamlNotes,quizBank,taskDebrief,evidenceCases,lessonExtras,lessonSetup,competencies,errorGuide,incidents,releaseNotes,docDrills,glossary,lessonGuides}', ctx);
 const o = ctx.o; let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 const total = o.allocation.reduce((a, b) => a + b, 0);
@@ -45,8 +47,12 @@ const noDebrief = [...taskTitles].filter(t => !(o.taskDebrief[t] && o.taskDebrie
 ok(noDebrief.length === 0 && Object.keys(o.taskDebrief).every(t => taskTitles.has(t)), 'every mock task has a debrief, and no debrief is orphaned' + list(noDebrief));
 ok(uniq(o.evidenceCases.map(x => x.id)) && o.evidenceCases.every(x => /^e\d\d$/.test(x.id) && has.has(x.l) && x.o.length === 4 && x.ev && x.q && x.w), 'every evidence case has 4 options and an existing lesson');
 ok(lessonIds.every(id => o.lessonExtras[id] && o.lessonExtras[id].length === 2) && Object.keys(o.lessonExtras).length === lessonIds.length, 'every lesson has a "Break it" and a "Teach it back" prompt');
+const text = x => typeof x === 'string' && x.trim().length > 0, WHERE = ['', 'node', 'cp1', 'w1'];
+const guideOk = g => g && g.how.length >= 3 && g.how.every(text) && g.steps.length >= 2 && g.steps.every(s => WHERE.includes(s[0]) && text(s[1]) && typeof s[2] === 'string') &&
+  [g.asks, g.faults, g.docs].every(l => l.length && l.every(p => p.length === 2 && p.every(text))) && g.docs.every(d => !/^(\/|http:)/.test(d[1]));
+ok(lessonIds.every(id => guideOk(o.lessonGuides[id])) && Object.keys(o.lessonGuides).every(id => has.has(id)), 'every lesson has a worked guide' + list(lessonIds.filter(id => !guideOk(o.lessonGuides[id]))));
 // Lessons must not assume files, objects or faults that nothing creates. These need a "Lab setup" block (library-data.js).
-const NEEDS_SETUP = ['0-2', '0-3', '0-5', '0-7', '0-12', '1-1', '2-6', '3-1', '3-3', '4-0', '4-1', '4-2', '4-3', '4-6', '4-8', '4-9'];
+const NEEDS_SETUP = ['0-2', '0-3', '0-5', '0-7', '0-12', '1-1', '2-6', '3-1', '3-3', '4-0', '4-1', '4-2', '4-3', '4-6', '4-8', '4-9', '4-10'];
 const setupOk = id => { const s = o.lessonSetup[id]; return Array.isArray(s) && s.length === 3 && s.every(x => typeof x === 'string') && s[0].trim().length > 0; };
 ok(NEEDS_SETUP.every(setupOk) && Object.keys(o.lessonSetup).every(id => has.has(id) && setupOk(id)), 'lessons that need a file, a Pod or a fault carry a Lab setup block' + list(NEEDS_SETUP.filter(id => !setupOk(id))));
 const lessonsText = o.domains.flatMap((d, g) => d[4].map((t, i) => ({ id: g + '-' + i, t })));
@@ -60,15 +66,26 @@ const unmade = lessonsText.flatMap(({ id, t }) => {
   return out;
 });
 ok(unmade.length === 0, 'every file and named Pod a lesson command uses is created by its Lab setup' + list(unmade));
+const csvText = fs.readFileSync(path.resolve(__dirname, '../cka-coverage.csv'), 'utf8').trim().split('\n').slice(1);
+const badRow = o.competencies.filter(c => { const row = csvText.find(r => r.includes(c[1])); return !row || !c[3].every(l => new RegExp('(^|[;, "])' + l + '\\b').test(row)); }).map(c => c[1]);
+ok(badRow.length === 0, 'cka-coverage.csv names every lesson of the coverage view' + list(badRow));
 const badC = o.competencies.filter(c => !(c[2].length && c[2].every(t => taskTitles.has(t)) && c[3].length && c[3].every(l => has.has(l)))).map(c => c[1]);
 const csvRows = fs.readFileSync(path.resolve(__dirname, '../cka-coverage.csv'), 'utf8').trim().split('\n').length - 1;
 ok(badC.length === 0 && o.competencies.length === csvRows, 'the coverage view lists the ' + csvRows + ' competencies of cka-coverage.csv with existing tasks and lessons' + list(badC));
 ok(uniq(o.errorGuide.map(e => e.id)) && o.errorGuide.every(e => has.has(e.l) && e.title && e.cause && e.fix && new RegExp(e.re, 'i')), 'every error entry compiles and names an existing lesson');
 ok(o.incidents.every(i => i.url.startsWith('https://') && i.l.every(l => has.has(l))) && o.releaseNotes.every(r => r.url.startsWith('https://kubernetes.io/blog/')), 'incidents and release changes carry their source');
 ok(uniq(o.docDrills.map(d => d[0])) && o.docDrills.every(d => d.length === 4 && !d[3].startsWith('/') && !d[3].startsWith('http')) && uniq(o.glossary.map(g => g[0])), 'documentation lookups and glossary terms are well formed');
+// A learner's browser stores lesson ids, YAML indexes, mock task ids and question ids. What was once published must keep its place.
+const saved = JSON.parse(fs.readFileSync(path.join(__dirname, 'saved-ids.json'), 'utf8')), lost = [];
+for (const [id, title] of Object.entries(saved.lessons)) if (o.domains[id.split('-')[0]][4][id.split('-')[1]]?.[0] !== title) lost.push('lesson ' + id);
+saved.yaml.forEach((n, i) => o.yamlNames[i] === n || lost.push('YAML ' + i)); saved.tasks.forEach((t, i) => o.examCases[i]?.[1] === t || lost.push('task ' + i));
+for (const [id, x] of Object.entries(saved.questions)) if (!o.quizBank.some(q => q.id === id && q.l + ' ' + q.t === x)) lost.push('question ' + id);
+for (const [id, l] of Object.entries(saved.evidence)) if (!o.evidenceCases.some(q => q.id === id && q.l === l)) lost.push('evidence ' + id);
+saved.lookups.forEach(id => o.docDrills.some(d => d[0] === id) || lost.push('lookup ' + id));
+ok(lost.length === 0, 'saved progress, edits, history and bookmarks still point at the same lesson, example, task and question' + list(lost));
 // Offline: the service worker precaches every script and style the page loads.
 const html = fs.readFileSync(D + 'index.html', 'utf8'), sw = fs.readFileSync(D + 'sw.js', 'utf8');
 const cached = [...sw.match(/const FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-const loaded = [...html.matchAll(/(?:<script src|rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1]);
+const loaded = [...html.matchAll(/(?:<script (?:defer )?src|rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1]);
 ok(loaded.every(f => cached.includes(f)) && cached.every(f => f === './' || fs.existsSync(D + f)), 'the service worker precaches every script and style, and only files that exist' + list(loaded.filter(f => !cached.includes(f))));
 process.exit(bad ? 1 : 0);

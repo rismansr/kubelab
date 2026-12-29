@@ -16,7 +16,7 @@ const moreTopics = [
       "Node prerequisites for kubeadm",
       "kubeadm checks the node before it installs anything. Swap must be off, the br_netfilter and overlay modules must load, IPv4 forwarding must be on, and the container runtime and kubelet must use the same cgroup driver (systemd).",
       "Swap off, modules on, forwarding on, one cgroup driver.",
-      "swapon --show\nsudo swapoff -a\nsudo modprobe overlay br_netfilter\nsudo sysctl -w net.ipv4.ip_forward=1 net.bridge.bridge-nf-call-iptables=1\ngrep -n SystemdCgroup /etc/containerd/config.toml\nsudo kubeadm init phase preflight",
+      "swapon --show\nsudo swapoff -a\nsudo modprobe -a overlay br_netfilter\nsudo sysctl -w net.ipv4.ip_forward=1 net.bridge.bridge-nf-call-iptables=1\ngrep -n SystemdCgroup /etc/containerd/config.toml\nsudo kubeadm init phase preflight",
       "On a clean lab VM, fix every preflight error without using --ignore-preflight-errors.",
       "sudo kubeadm init phase preflight\nlsmod | grep br_netfilter\nsysctl net.ipv4.ip_forward",
       "Turning swap off for the current boot only, so it returns after a reboot (also edit /etc/fstab). Persist modules and sysctls in /etc/modules-load.d and /etc/sysctl.d.",
@@ -34,13 +34,13 @@ const moreTopics = [
     ],
     [
       "kubeconfig & contexts",
-      "A kubeconfig file lists clusters, users and contexts. A context ties one cluster, one user and an optional namespace together. Every exam task names the context to use.",
+      "A kubeconfig file lists clusters, users and contexts. A context ties one cluster, one user and an optional namespace together. In the current exam each task has its own host that you reach with ssh, and that host already points at the right cluster.",
       "Cluster + user + namespace = context.",
       "kubectl config get-contexts\nkubectl config use-context lab\nkubectl config set-context --current --namespace=lab\nkubectl config view --minify",
       "Switch to a second context and confirm which cluster and namespace your next command will use.",
       "kubectl config current-context\nkubectl config view --minify -o jsonpath='{..namespace}'",
-      "Fixing the right object in the wrong cluster because the context was not switched.",
-      "Set the context before every task and confirm it with kubectl config current-context."
+      "Working on the wrong host or in the wrong cluster. In the exam: ssh to the host the task names, and exit when it is done.",
+      "If a task does name a context, run its command first and confirm it with kubectl config current-context."
     ],
     [
       "Joining nodes: tokens, CA hash and certificate key",
@@ -93,6 +93,26 @@ const moreTopics = [
       "kubectl describe pod -n lab -l app=web\nkubectl logs -n lab <pod> -c <init-container>",
       "Reading the main container logs when the Pod is stuck in Init and the failure is in an init container.",
       "A Pod in Init:0/1 means an init container has not finished. Check its logs with -c."
+    ],
+    [
+      "Pod priority & preemption",
+      "A PriorityClass gives Pods a number. The scheduler places Pods with a higher number first, and may evict lower ones when no node has room.",
+      "Higher number goes first, and may push others out.",
+      "kubectl get priorityclass --sort-by=.value\nkubectl create priorityclass high-priority --value=100000 --description='Important lab work'\nkubectl patch deploy web -n lab -p '{\"spec\":{\"template\":{\"spec\":{\"priorityClassName\":\"high-priority\"}}}}'",
+      "Create a PriorityClass named high-priority with the value 100000 and let the web Deployment use it.",
+      "kubectl get pods -n lab -l app=web -o custom-columns=POD:.metadata.name,CLASS:.spec.priorityClassName,VALUE:.spec.priority",
+      "Setting priorityClassName on the Deployment's own spec instead of the Pod template.",
+      "Two built-in classes start with system-. Their values are above one billion, so no class of yours can pass them."
+    ],
+    [
+      "Sidecar containers & in-place resize",
+      "A sidecar is an init container with restartPolicy: Always. It starts before the application, runs beside it and stops after it. CPU and memory of a running Pod can be changed without recreating it.",
+      "Init container + restartPolicy: Always = sidecar.",
+      "kubectl explain pod.spec.initContainers.restartPolicy\nkubectl logs logger -c tail -n lab\nkubectl patch pod logger -n lab --subresource resize -p '{\"spec\":{\"containers\":[{\"name\":\"app\",\"resources\":{\"requests\":{\"cpu\":\"100m\"},\"limits\":{\"cpu\":\"200m\"}}}]}}'",
+      "Create a Pod named logger whose app container writes to /var/log/app/app.log. Add a sidecar named tail that prints this file. Then raise the CPU request of app from 50m to 100m without a restart.",
+      "kubectl get pod logger -n lab\nkubectl logs logger -c tail -n lab --tail=3",
+      "Mounting the shared volume in only one of the two containers.",
+      "A sidecar counts in READY, so one application with one sidecar shows 2/2."
     ]
   ],
   [ // Services & Networking
@@ -125,6 +145,16 @@ const moreTopics = [
       "kubectl get pods -n lab -o wide\nkubectl get svc web -n lab",
       "Blaming kube-proxy before checking the Service selector and EndpointSlices.",
       "Test Pod IP, ClusterIP and nodePort separately to find the failing hop."
+    ],
+    [
+      "TLS and traffic splitting for Ingress & Gateway",
+      "The controller ends TLS with a certificate from a Secret of type kubernetes.io/tls. An Ingress names it under spec.tls, a Gateway in an HTTPS listener. An HTTPRoute can split traffic between Services by weight.",
+      "Secret → listener or tls → route → weights.",
+      "kubectl create secret tls web-tls --cert=tls.crt --key=tls.key -n lab\nkubectl create ingress web-tls -n lab --class=lab --rule='tls.example.test/*=web:80,tls=web-tls'\nkubectl explain gateway.spec.listeners.tls\nkubectl explain httproute.spec.rules.backendRefs.weight",
+      "Serve web on https://tls.example.test with an Ingress and your own certificate. Then create a Gateway with an HTTPS listener and an HTTPRoute that sends 90% of the traffic to web and 10% to web-v2.",
+      "kubectl get ingress web-tls -n lab -o jsonpath='{.spec.tls}'\nkubectl get httproute split -n lab -o jsonpath='{.spec.rules[0].backendRefs[*].weight}'",
+      "Creating the Secret in another namespace than the Ingress or Gateway.",
+      "Test with curl -k --resolve HOST:PORT:NODE_IP, so the name matches the certificate without touching /etc/hosts."
     ]
   ],
   [ // Storage
@@ -133,7 +163,7 @@ const moreTopics = [
       "A claim can grow only if its StorageClass sets allowVolumeExpansion: true. ConfigMaps and Secrets can be mounted as files, and a projected volume combines several sources in one directory.",
       "Expand if the class allows. Mount config as files.",
       "kubectl get sc -o custom-columns=NAME:.metadata.name,EXPAND:.allowVolumeExpansion\nkubectl patch pvc data -n lab -p '{\"spec\":{\"resources\":{\"requests\":{\"storage\":\"2Gi\"}}}}'\nkubectl explain pod.spec.volumes.projected.sources",
-      "Grow the data claim from 1Gi to 2Gi, then mount a ConfigMap and a Secret under one projected volume.",
+      "Find out whether the class of the data claim allows expansion and ask for 2Gi. The lab's class refuses, so read the message. Then mount a ConfigMap and a Secret under one projected volume.",
       "kubectl get pvc data -n lab\nkubectl describe pvc data -n lab",
       "Trying to shrink a claim, or expanding when the class does not allow it.",
       "A filesystem resize may wait until the Pod restarts. Read the PVC conditions."
@@ -154,7 +184,7 @@ const moreTopics = [
       "Installing and checking the Metrics API",
       "kubectl top reads the Metrics API, which Metrics Server provides. If the APIService is not Available, top fails and HPAs report unknown targets.",
       "APIService Available, then top works.",
-      "kubectl get apiservice v1beta1.metrics.k8s.io\nkubectl -n kube-system get deploy metrics-server\nkubectl top nodes\nkubectl top pod -n lab --sort-by=cpu",
+      "kubectl get apiservice | grep metrics\nkubectl -n kube-system get deploy metrics-server\nkubectl top nodes\nkubectl top pod -n lab --sort-by=cpu",
       "Find the busiest Pod in lab by CPU and write its name to busiest.txt.",
       "kubectl top pod -n lab --sort-by=cpu --no-headers | head -1",
       "Reading kubectl top immediately after a start, before the first metrics sample exists.",
@@ -172,13 +202,23 @@ const moreTopics = [
     ],
     [
       "NetworkPolicy and connectivity troubleshooting",
-      "When Service endpoints are healthy but a client times out, a NetworkPolicy may drop the traffic. Policies add up: any policy that selects a Pod and allows the traffic admits it.",
+      "When Service endpoints are healthy but a client times out, a NetworkPolicy may drop the traffic. Policies add up: any policy that selects a Pod and allows the traffic admits it. Check the way out of the client as well as the way in to the server.",
       "Endpoints fine, timeout: policies.",
       "kubectl get netpol -n lab\nkubectl describe netpol -n lab\nkubectl exec -n lab client -- wget -T 3 -qO- http://api\nkubectl get pods -n lab --show-labels",
-      "A deny-all policy blocks the client. Add a second policy that admits the client, without deleting the first.",
+      "A deny-all policy blocks all traffic of the namespace in both directions. Let the client Pod reach api on port 80 again without deleting it.",
       "kubectl exec -n lab client -- wget -T 3 -qO- http://api",
       "Deleting the deny-all policy, which removes a security control instead of adding an allow rule.",
-      "Compare the Pod labels with the policy selectors before changing anything."
+      "If egress is closed too, the client also needs DNS on port 53. The error is then \"bad address\", not a timeout."
+    ],
+    [
+      "Debugging without a shell: ephemeral containers & node debug",
+      "Small images have no shell. kubectl debug attaches a temporary container with tools to the running Pod, makes a copy to experiment with, or opens a Pod on a node.",
+      "Pod: --target. Copy: --copy-to. Node: node/<name>.",
+      "kubectl debug -it shellless -n lab --image=busybox:1.36 --target=app -- sh\nkubectl debug node/w1 -it --image=busybox:1.36 --profile=sysadmin -- chroot /host systemctl is-active kubelet\nkubectl get pods -o name | grep node-debugger",
+      "The Pod shellless has no shell. List the processes of its app container without changing or restarting it.",
+      "kubectl get pod shellless -n lab -o jsonpath='{.spec.ephemeralContainers[*].image}'",
+      "Leaving node-debugger Pods behind, or deleting a Pod that only needed a debug container.",
+      "Try kubectl exec first. Use debug when it reports that sh is not found."
     ]
   ]
 ];

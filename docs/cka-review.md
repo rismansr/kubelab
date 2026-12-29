@@ -1,5 +1,20 @@
 # KubeLab as a CKA study guide: review against primary sources
 
+## Update 2026-12-29
+
+All lessons, tasks and tips were read again against the exam page, the [Important Instructions for the CKA](https://docs.linuxfoundation.org/tc-docs/certification/tips-cka-and-ckad) and the documentation of v1.37 and v1.38 (released 2026-12-16; the exam follows about four to eight weeks after a release). The 27 competencies and their weights are unchanged. The pass mark of 66% is confirmed on the exam page.
+
+Errors that would have cost marks, now corrected:
+
+- The tips told the learner to switch contexts. Each exam task names a host to `ssh` to from `base`, where `kubectl` is not installed.
+- The upgrade lesson left out the change of the package repository to the new minor version, and mixed the version formats of `apt` and `kubeadm`.
+- The NetworkPolicy troubleshooting lab could not be solved with the one policy it asked for: with egress denied too, both directions and DNS must be allowed.
+- `kubectl top pods --containers --sort-by=memory` sorts Pods, not containers.
+- `modprobe overlay br_netfilter` loads only the first module.
+- The volume expansion task used a class that refuses expansion, and the static volume had no node affinity on a cluster with several nodes.
+
+Added: a worked guide for every lesson (run in CI against a real API server), 4 lessons, 9 mock tasks (65 in total), 26 questions, 12 YAML examples.
+
 Reviewed 2026-12-09. Scope: `dist/data.js`, `dist/extra.js`, `dist/exam.js`, `dist/app.js`. The review itself changed nothing in `dist/`; the fixes below did.
 
 ## Status after fixes (2026-12-09)

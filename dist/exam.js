@@ -28,154 +28,146 @@ const examCases = [
   [4, "Incorrect backend port", "DNS and the EndpointSlice for the api Service are available, but requests from client fail. Fix the Service port mapping. Keep the public port at 8080 and preserve the application configuration.", "The Service accepts requests on port 8080 and forwards them to the correct listener.", "The client receives HTTP 200 from http://api:8080.", "kubectl describe svc api\nkubectl exec client -- wget -S -O /dev/null http://api:8080", "api badport client"]
 ];
 
-const allocation = [5,3,4,2,6];
-function shuffleExam(items) {
-  const result = [...items];
-  for (let i=result.length-1;i>0;i--) {
-    const j=Math.floor(Math.random()*(i+1));
-    [result[i],result[j]]=[result[j],result[i]];
-  }
-  return result;
+// tasks per domain in a full mock (20 in all), in the proportions of the official domain weights
+const allocation = [5, 3, 4, 2, 6];
+
+// ---- Scripts generated for one exam: setup and cleanup (the check script is gradeScript in exam-extra.js)
+function examNamespace(e, i) {
+  return e.key + '-q' + String(i + 1).padStart(2, '0');
 }
-function prepareExam() {
-  if (state.exam) return;
-  const nodes=!!document.querySelector('#hasnodes')?.checked;
-  const weak=!!document.querySelector('#weakspots')?.checked;
-  const groups=allocation.flatMap((count,g)=>{
-    const pool=examCases.map((row,id)=>({row,id})).filter(x=>x.row[0]===g&&(nodes||!examNeedsNode(x.row[1])));
-    return (typeof drawTasks==='function'?drawTasks(pool,count,weak):shuffleExam(pool).slice(0,count)).map(x=>x.id);
-  });
-  state.exam={key:'cka-'+crypto.randomUUID().slice(0,8),order:shuffleExam(groups),phase:'prep',at:0,flags:{},completed:{},grades:{},nodes};
-  save(); render();
-}
-function examNamespace(e,i) {return e.key+'-q'+String(i+1).padStart(2,'0')}
 function fixtureScript(e) {
-  const lines=['#!/usr/bin/env bash','# shellcheck disable=SC2034  # CP and W are used only by node-level task fixtures','set -euo pipefail','CTX="${1:?Pass the lab cluster context as the first argument}"','CP="${2:-}"; W="${3:-}"  # optional ssh commands for the control-plane and a worker, e.g. "ssh cp1"','k() { kubectl --context "$CTX" "$@"; }','k cluster-info >/dev/null','mkdir -p '+e.key,'cd '+e.key];
-  e.order.forEach((id,i)=>{
-    const ns=examNamespace(e,i), parts=(examCases[id][6]||'').split(' ');
-    lines.push('NS='+ns,'mkdir -p "$NS"','cd "$NS"','if k get ns "$NS" >/dev/null 2>&1; then','  test "$(k get ns "$NS" -o jsonpath=\'{.metadata.labels.kubelab-session}\')" = '+e.key+' || { echo "Namespace is already in use" >&2; exit 1; }','else','  k create namespace "$NS"','  k label namespace "$NS" kubelab-session='+e.key,'fi');
-    if(parts.some(p=>['api','badimage','badschedule','badcmd','badconfig','badprobe','denyall'].includes(p))){
-      const container={name:'web',image:parts.includes('badimage')?'nginx:cka-tag-missing':'nginx:stable-alpine',ports:[{containerPort:80}]};
-      const spec={containers:[container]};
-      if(parts.includes('badschedule'))spec.nodeSelector={'cka-lab-unavailable':'true'};
-      if(parts.includes('badcmd'))container.command=['sh','-c','echo startup-failed; exit 1'];
-      if(parts.includes('badconfig'))container.env=[{name:'MODE',valueFrom:{configMapKeyRef:{name:'runtime-config',key:'mode'}}}];
-      if(parts.includes('badprobe'))container.readinessProbe={httpGet:{path:'/invalid-check-cka',port:80},periodSeconds:3};
-      const dep={apiVersion:'apps/v1',kind:'Deployment',metadata:{name:'api'},spec:{replicas:1,selector:{matchLabels:{app:'api'}},template:{metadata:{labels:{app:'api'}},spec}}};
-      lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'",JSON.stringify(dep),'RESOURCE');
+  const lines = [
+    '#!/usr/bin/env bash',
+    '# shellcheck disable=SC2034  # CP and W are used only by node-level task fixtures',
+    'set -euo pipefail',
+    'CTX="${1:?Pass the lab cluster context as the first argument}"',
+    'CP="${2:-}"; W="${3:-}"  # optional ssh commands for the control-plane and a worker, e.g. "ssh cp1"',
+    'k() { kubectl --context "$CTX" "$@"; }',
+    'k cluster-info >/dev/null',
+    'mkdir -p ' + e.key,
+    'cd ' + e.key,
+  ];
+  e.order.forEach((id, i) => {
+    const ns = examNamespace(e, i),
+      parts = (examCases[id][6] || '').split(' ');
+    lines.push(
+      'NS=' + ns,
+      'mkdir -p "$NS"',
+      'cd "$NS"',
+      'if k get ns "$NS" >/dev/null 2>&1; then',
+      '  test "$(k get ns "$NS" -o jsonpath=\'{.metadata.labels.kubelab-session}\')" = ' +
+        e.key +
+        ' || { echo "Namespace is already in use" >&2; exit 1; }',
+      'else',
+      '  k create namespace "$NS"',
+      '  k label namespace "$NS" kubelab-session=' + e.key,
+      'fi',
+    );
+    if (parts.some(p => ['api', 'badimage', 'badschedule', 'badcmd', 'badconfig', 'badprobe', 'denyall'].includes(p))) {
+      const container = {
+        name: 'web',
+        image: parts.includes('badimage') ? 'nginx:cka-tag-missing' : 'nginx:stable-alpine',
+        ports: [{ containerPort: 80 }],
+      };
+      const spec = { containers: [container] };
+      if (parts.includes('badschedule')) spec.nodeSelector = { 'cka-lab-unavailable': 'true' };
+      if (parts.includes('badcmd')) container.command = ['sh', '-c', 'echo startup-failed; exit 1'];
+      if (parts.includes('badconfig'))
+        container.env = [{ name: 'MODE', valueFrom: { configMapKeyRef: { name: 'runtime-config', key: 'mode' } } }];
+      if (parts.includes('badprobe')) container.readinessProbe = { httpGet: { path: '/invalid-check-cka', port: 80 }, periodSeconds: 3 };
+      const dep = {
+        apiVersion: 'apps/v1',
+        kind: 'Deployment',
+        metadata: { name: 'api' },
+        spec: { replicas: 1, selector: { matchLabels: { app: 'api' } }, template: { metadata: { labels: { app: 'api' } }, spec } },
+      };
+      lines.push('k -n "$NS" apply -f - <<\'RESOURCE\'', JSON.stringify(dep), 'RESOURCE');
     }
-    if(parts.some(p=>['svc','badselector','badport','denyall'].includes(p))){
-      const svc={apiVersion:'v1',kind:'Service',metadata:{name:'api'},spec:{selector:{app:parts.includes('badselector')?'retired':'api'},ports:[{port:parts.includes('badport')?8080:80,targetPort:parts.includes('badport')?9000:80}]}};
-      lines.push("k -n \"$NS\" apply -f - <<'RESOURCE'",JSON.stringify(svc),'RESOURCE');
+    if (parts.some(p => ['svc', 'badselector', 'badport', 'denyall'].includes(p))) {
+      const svc = {
+        apiVersion: 'v1',
+        kind: 'Service',
+        metadata: { name: 'api' },
+        spec: {
+          selector: { app: parts.includes('badselector') ? 'retired' : 'api' },
+          ports: [{ port: parts.includes('badport') ? 8080 : 80, targetPort: parts.includes('badport') ? 9000 : 80 }],
+        },
+      };
+      lines.push('k -n "$NS" apply -f - <<\'RESOURCE\'', JSON.stringify(svc), 'RESOURCE');
     }
-    for(const name of ['guest','client'].filter(p=>parts.includes(p)||(p==='client'&&parts.includes('denyall')))){
-      lines.push('k -n "$NS" run '+name+' --image=busybox:1.36 --labels=role='+name+' --restart=Never --dry-run=client -o yaml --command -- sleep 86400 | k -n "$NS" apply -f -');
+    for (const name of ['guest', 'client'].filter(p => parts.includes(p) || (p === 'client' && parts.includes('denyall')))) {
+      lines.push(
+        'k -n "$NS" run ' +
+          name +
+          ' --image=busybox:1.36 --labels=role=' +
+          name +
+          ' --restart=Never --dry-run=client -o yaml --command -- sleep 86400 | k -n "$NS" apply -f -',
+      );
     }
-    if(parts.includes('base'))lines.push('mkdir -p base','k create deployment api --image=nginx:stable-alpine --dry-run=client -o yaml > base/api.yaml',"printf 'resources: [api.yaml]\\n' > base/kustomization.yaml");
-    if(parts.includes('chart'))lines.push('mkdir -p agent/templates',"printf 'apiVersion: v2\\nname: agent\\nversion: 0.1.0\\n' > agent/Chart.yaml","printf 'interval: 60s\\n' > agent/values.yaml","cat > agent/templates/config.yaml <<'CHART'",'apiVersion: v1','kind: ConfigMap','metadata:','  name: {{ .Release.Name }}-config','data:','  interval: {{ .Values.interval | quote }}','CHART');
-    if(parts.includes('crd')){
-      const group=e.key+'.lab.example';
-      const crd={apiVersion:'apiextensions.k8s.io/v1',kind:'CustomResourceDefinition',metadata:{name:'widgets.'+group},spec:{group,scope:'Namespaced',names:{plural:'widgets',singular:'widget',kind:'Widget'},versions:[{name:'v1',served:true,storage:true,schema:{openAPIV3Schema:{type:'object',properties:{spec:{type:'object',properties:{size:{type:'integer'}}}}}}}]}};
-      lines.push("k apply -f - <<'RESOURCE'",JSON.stringify(crd),'RESOURCE','k wait --for=condition=Established crd/widgets.'+group+' --timeout=60s');
+    if (parts.includes('base'))
+      lines.push(
+        'mkdir -p base',
+        'k create deployment api --image=nginx:stable-alpine --dry-run=client -o yaml > base/api.yaml',
+        "printf 'resources: [api.yaml]\\n' > base/kustomization.yaml",
+      );
+    if (parts.includes('chart'))
+      lines.push(
+        'mkdir -p agent/templates',
+        "printf 'apiVersion: v2\\nname: agent\\nversion: 0.1.0\\n' > agent/Chart.yaml",
+        "printf 'interval: 60s\\n' > agent/values.yaml",
+        "cat > agent/templates/config.yaml <<'CHART'",
+        'apiVersion: v1',
+        'kind: ConfigMap',
+        'metadata:',
+        '  name: {{ .Release.Name }}-config',
+        'data:',
+        '  interval: {{ .Values.interval | quote }}',
+        'CHART',
+      );
+    if (parts.includes('crd')) {
+      const group = e.key + '.lab.example';
+      const crd = {
+        apiVersion: 'apiextensions.k8s.io/v1',
+        kind: 'CustomResourceDefinition',
+        metadata: { name: 'widgets.' + group },
+        spec: {
+          group,
+          scope: 'Namespaced',
+          names: { plural: 'widgets', singular: 'widget', kind: 'Widget' },
+          versions: [
+            {
+              name: 'v1',
+              served: true,
+              storage: true,
+              schema: {
+                openAPIV3Schema: { type: 'object', properties: { spec: { type: 'object', properties: { size: { type: 'integer' } } } } },
+              },
+            },
+          ],
+        },
+      };
+      lines.push(
+        "k apply -f - <<'RESOURCE'",
+        JSON.stringify(crd),
+        'RESOURCE',
+        'k wait --for=condition=Established crd/widgets.' + group + ' --timeout=60s',
+      );
     }
-    for(const part of parts)if(fixtureExtra[part])fixtureExtra[part](lines,e,ns);
+    for (const part of parts) if (fixtureExtra[part]) fixtureExtra[part](lines, e, ns);
     lines.push('cd ..');
   });
-  lines.push('echo "Setup complete for '+e.key+'."');
-  return lines.join('\n')+'\n';
+  lines.push('echo "Setup complete for ' + e.key + '."');
+  return lines.join('\n') + '\n';
 }
-function downloadSetup() {
-  const url=URL.createObjectURL(new Blob([fixtureScript(state.exam)],{type:'text/plain'}));
-  const a=document.createElement('a');a.href=url;a.download=state.exam.key+'-setup.sh';a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-function beginExam(){
-  const e=state.exam;
-  if(e.phase!=='prep')return;
-  e.phase='active';e.end=Date.now()+7200000;save();render();
-}
-function lockExam(reason){
-  const e=state.exam;
-  if(e?.phase!=='active')return;
-  e.phase='review';e.reason=reason;e.at=0;save();if(dlg.open)dlg.close();render();
-}
-function discardExam(){
-  modal('<h2>Discard this exam?</h2><p>The prepared exam package and its setup script are discarded. Namespaces you already created in your cluster are not removed.</p><button class="primary" onclick="delete state.exam;save();dlg.close();render()">Discard exam</button> <button onclick="dlg.close()">Keep it</button>');
-}
-function cleanupScript(e){
-  const lines=['kubectl delete namespace -l kubelab-session='+e.key];
-  e.order.forEach((id,i)=>{if(examCases[id][1]==='Storage retention policy')lines.push('kubectl delete storageclass retain-'+examNamespace(e,i)+' --ignore-not-found')});
-  if(e.order.some(id=>examCases[id][1]==='Custom resource discovery'))lines.push('kubectl delete crd widgets.'+e.key+'.lab.example --ignore-not-found');
-  for(const extra of cleanupExtra(e))lines.push(extra);
-  lines.push('rm -rf "$LAB_ROOT/'+e.key+'"');
-  return lines.join('\n');
-}
-function submitExam(){
-  modal('<h2>Submit your exam?</h2><p>'+Object.values(state.exam.completed).filter(Boolean).length+' of '+state.exam.order.length+' tasks marked complete. Submit to review your results.</p><button class="primary" onclick="lockExam(\'Submitted\')">Submit exam</button> <button onclick="dlg.close()">Keep working</button>');
-}
-function examTick(){
-  const e=state.exam;
-  if(e?.phase!=='active')return;
-  const remaining=Math.ceil((e.end-Date.now())/1000);
-  if(remaining<=0){timeUp('Full exam time expired');lockExam('Time expired');return}if((remaining===600||remaining===60)&&e.warned!==remaining){e.warned=remaining;announce(remaining===600?'10 minutes remaining':'1 minute remaining')}
-  if($('#examclock'))$('#examclock').textContent=fmt(remaining);
-}
-function stepExam(at){state.exam.at=at;save();render()}
-function examToggle(field){
-  const e=state.exam;
-  if(Date.now()>=e.end){examTick();return}
-  e[field][e.at]=!e[field][e.at];save();render();
-}
-function gradeExam(part,checked){
-  const e=state.exam;e.grades[e.at+'-'+part]=checked;save();
-}
-function examPoints(e) {
-  // Each domain keeps its official weight; tasks inside a domain share it in proportion to their difficulty weight.
-  const sums=allocation.map(()=>0);
-  e.order.forEach(id=>{sums[examCases[id][0]]+=examWeight(examCases[id][1])});
-  return e.order.map(id=>{const g=examCases[id][0];return domains[g][1]*examWeight(examCases[id][1])/sums[g]});
-}
-function archiveExam(){
-  const e=state.exam, max=examPoints(e);
-  const breakdown=allocation.map((count,g)=>({passed:0,total:e.order.filter(id=>examCases[id][0]===g).length,points:0,max:domains[g][1]}));
-  const results=e.order.map((id,i)=>{
-    const points=Math.round(max[i]*((e.grades[i+'-0']?0.4:0)+(e.grades[i+'-1']?0.6:0))*100)/100;
-    const group=breakdown[examCases[id][0]];group.points+=points;if(points>=max[i]-0.001)group.passed++;
-    return {id,points,max:Math.round(max[i]*100)/100};
+function cleanupScript(e) {
+  const lines = ['kubectl delete namespace -l kubelab-session=' + e.key];
+  e.order.forEach((id, i) => {
+    if (examCases[id][1] === 'Storage retention policy')
+      lines.push('kubectl delete storageclass retain-' + examNamespace(e, i) + ' --ignore-not-found');
   });
-  const score=Math.round(results.reduce((sum,x)=>sum+x.points,0));
-  state.history.unshift({date:new Date().toISOString(),duration:120,count:results.filter(x=>x.points>=x.max-0.001).length,total:results.length,score,breakdown,results,reason:e.reason});
-  delete state.exam;save();if(typeof activity==='function')activity();go(5);
-}
-function examView(){
-  const e=state.exam;
-  if(e.phase==='prep'){
-    const need=(title)=>e.order.some(id=>examCases[id][1]===title);
-    const req=['kubectl, Bash, and permission to create namespaces and lab resources'];
-    if(need('Helm component release')||need('Helm upgrade and rollback'))req.push('Helm 3 or 4');
-    if(e.nodes)req.push('ssh and sudo access to a control-plane node and a worker (kubeadm cluster) for the node-level tasks');
-    if(need('etcd backup and restore'))req.push('etcdctl and etcdutl on the control-plane node');
-    if(need('Container runtime package and kernel settings'))req.push('The worker can download from github.com (the task script fetches the cri-dockerd package)');
-    if(need('Busiest Pod'))req.push('Metrics Server');
-    if(need('Drain a node')||need('Taint and tolerate'))req.push('At least two schedulable worker nodes');
-    if(need('Egress policy')||need('Policy blocks the backend'))req.push('A CNI plugin that enforces NetworkPolicy (egress and ingress)');
-    if(need('Kubeadm bootstrap plan'))req.push('A local kubeadm binary');
-    if(need('Custom resource discovery'))req.push('Permission to create CRDs');
-    if(need('Backend isolation'))req.push('A CNI plugin that enforces NetworkPolicy');
-    if(need('HTTP routing with Ingress'))req.push('A running Ingress controller with an IngressClass named lab');
-    if(need('Gateway API routing'))req.push('Gateway API and a controller with a GatewayClass named lab');
-    if(e.order.some(id=>['Dynamic volume provisioning','Storage retention policy'].includes(examCases[id][1])))req.push('A default StorageClass with an active provisioner');
-    if(need('Storage retention policy'))req.push('Permission to create StorageClasses');
-    return '<section class="panel"><h2>Prepare your exam</h2><p>Use a practice cluster. The setup script creates a separate namespace and starter files for each task. Run it from your working directory before starting the timer.</p><h3>Requirements for this exam</h3><ul>'+req.map(x=>'<li>'+x+'</li>').join('')+'</ul><button onclick="downloadSetup()">Download setup script</button><pre>bash '+e.key+'-setup.sh LAB_CONTEXT_NAME'+(e.nodes?" 'ssh CONTROL_PLANE' 'ssh WORKER'":'')+'</pre><p>After setup, switch your terminal to the lab context with <code>kubectl config use-context LAB_CONTEXT_NAME</code>. From the directory where you ran the script, set <code>export LAB_ROOT="$PWD"</code>. Once started, the timer runs continuously for 120 minutes. This browser saves your session.</p><div class="tools"><button class="primary" onclick="beginExam()">Start exam</button><button onclick="discardExam()">Discard exam</button></div></section>';
-  }
-  const review=e.phase==='review', i=e.at, row=examCases[e.order[i]], ns=examNamespace(e,i);
-  const navigate=e.order.map((id,j)=>'<button type="button" class="qnum '+(j===i?'selected ':'')+(e.flags[j]?'flagged ':'')+(e.completed[j]?'answered':'')+'" aria-label="Task '+(j+1)+(e.flags[j]?', flagged':'')+(e.completed[j]?', complete':'')+'"'+(j===i?' aria-current="step"':'')+' onclick="stepExam('+j+')">'+(j+1)+(e.flags[j]?' ⚑':e.completed[j]?' ✓':'')+'</button>').join('');
-  const setup='export NS='+ns+'\nkubectl config set-context --current --namespace="$NS"\ncd "$LAB_ROOT/'+e.key+'/'+ns+'"';
-  const qualify=value=>value.replaceAll('api.cka.test',ns+'.cka.test').replaceAll('edge.cka.test',ns+'.cka.test').replaceAll('<ns>',ns);
-  const taskText=row[1]==='Kubeadm bootstrap plan'?row[2]:qualify(row[2]);
-  const pts=examPoints(e)[i];
-  const grade=review?(i===0?'<div class="panel"><h3>Machine grading</h3><p>Download the check script, run it from the directory where setup ran, and paste its <code>RESULT_JSON</code> line. Outcomes marked SKIP need ssh arguments or a manual check. You can still change any box afterwards.</p><pre>bash '+e.key+'-check.sh LAB_CONTEXT_NAME'+(e.nodes?" 'ssh CONTROL_PLANE' 'ssh WORKER'":'')+'</pre><div class="tools"><button onclick="downloadGrader()">Download check script</button></div><textarea id="grades" placeholder="RESULT_JSON={...}" style="width:100%;height:70px"></textarea><button onclick="applyGrades()">Apply results</button></div>':'')+'<h3>Rubric</h3><p>Check the resources in the task namespace and the files in its working directory. The script covers what it can; select the outcomes you achieved when the exam ended.</p><pre>'+esc(qualify(row[5]).replaceAll('$GROUP',e.key+'.lab.example'))+'</pre>'+[0,1].map(n=>'<label class="check"><input type="checkbox" onchange="gradeExam('+n+',this.checked)" '+(e.grades[i+'-'+n]?'checked':'')+'> '+esc(qualify(row[3+n]))+' <b>('+(pts*[0.4,0.6][n]).toFixed(1)+' points)</b></label>').join('')+(typeof debriefHtml==='function'?debriefHtml(row[1],ns):''):'<div class="tools"><button onclick="examToggle(\'completed\')">'+(e.completed[i]?'✓ Complete':'Mark complete')+'</button><button onclick="examToggle(\'flags\')">'+(e.flags[i]?'⚑ Flagged':'⚐ Flag for review')+'</button></div>';
-  const cleanup=review?'<h3>Clean up your lab</h3><p>Run these after you finish grading. Retained PersistentVolumes created by the storage task may remain; list them with <code>kubectl get pv</code> and delete any whose claim was in a task namespace.</p><pre>'+esc(cleanupScript(e))+'</pre>':'';
-  const finalAction=review?'<button class="primary" onclick="archiveExam()">Save self-assessment score</button>':'<button onclick="submitExam()">Submit exam</button>';
-  return '<section class="panel"><div class="head"><h2>'+(review?'Review · '+esc(({Dikumpulkan:'Submitted','Waktu habis':'Time expired'})[e.reason] || e.reason):'Full CKA mock exam')+'</h2>'+(review?'':'<strong id="examclock" class="examtime" role="timer" aria-label="Exam time remaining"></strong>')+'</div><div class="questiongrid">'+navigate+'</div><p class="sub">✓ Complete &nbsp; ⚑ Flagged for review</p><div class="ey">TASK '+(i+1)+' / '+e.order.length+' &nbsp; · &nbsp; '+pts.toFixed(1)+' POINTS'+(examNeedsNode(row[1])?' &nbsp; · &nbsp; NODE ACCESS':'')+'</div><h2>'+esc(row[1])+'</h2><p>'+esc(taskText)+'</p><pre>'+esc(setup)+'</pre>'+grade+cleanup+'<div class="tools examfoot"><button '+(!i?'disabled':'')+' onclick="stepExam('+(i-1)+')">Previous</button><button '+(i===e.order.length-1?'disabled':'')+' onclick="stepExam('+(i+1)+')">Next</button>'+finalAction+'</div></section>';
+  if (e.order.some(id => examCases[id][1] === 'Custom resource discovery'))
+    lines.push('kubectl delete crd widgets.' + e.key + '.lab.example --ignore-not-found');
+  for (const extra of cleanupExtra(e)) lines.push(extra);
+  lines.push('rm -rf "$LAB_ROOT/' + e.key + '"');
+  return lines.join('\n');
 }
