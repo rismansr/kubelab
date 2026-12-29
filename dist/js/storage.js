@@ -1,6 +1,5 @@
 // Reading and writing localStorage. A blocked or damaged store must never blank the app: it starts empty and says so.
-// UX layer shared by every page: safe storage, banner, header chips, global search, copy buttons, timer cue.
-// Loaded before app.js; everything here runs from event handlers or render(), after app.js has defined its globals.
+// Loaded first; everything here runs after core.js has defined its globals.
 const store = { ok: true, damaged: false, raw: '', asked: false, dismissed: false, resetting: false };
 const uiGet = k => {
     try {

@@ -781,8 +781,8 @@ k get pod web -n lab -o yaml | grep -A3 resources</pre>
 </ul>
 <h3>11. Practise this way</h3>
 <ul>
-<li>Run the <strong>Full exam</strong> with the timer on, with only the shortcuts above and the allowed documentation sites. Review every failed check, then redo that task from scratch without notes.</li>
-<li>Do the 30-minute drills often rather than one long session. Speed with <code>kubectl</code> and <code>vim</code> is the largest gain.</li>
+<li>Take the <strong>full mock exam</strong> with the timer on, with only the shortcuts above and the allowed documentation sites. Review every failed check, then redo that task from scratch without notes.</li>
+<li>Take the 30-minute quick mock often rather than one long session. Speed with <code>kubectl</code> and <code>vim</code> is the largest gain.</li>
 <li>Rebuild the cluster tasks (upgrade, etcd, kubelet repair) at least twice on throwaway VMs, until you no longer need the notes.</li>
 <li>Rehearse the exam's own rhythm: <code>ssh</code> to <code>cp1</code> or a worker for a task, do it, verify, <code>exit</code>.</li>
 </ul>

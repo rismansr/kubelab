@@ -1,7 +1,7 @@
 // Question bank for the Quiz page and the flashcards. Every question names the lesson it belongs to (the domain follows from the lesson id).
 // Question ids are stored in kube.quiz.v1: never reuse or renumber one.
 //   m = multiple choice (the FIRST option is the right one; options are shuffled on screen)
-//   c = type the command (any of the listed commands counts; flag order and short forms are normalised, see study.js)
+//   c = type the command (any of the listed commands counts; flag order and short forms are normalised, see js/cards.js)
 //   o = put the steps in order (listed here in the right order)
 const Qm = (id, l, q, o, w) => ({ id, l, t: 'm', q, o, w }),
   Qc = (id, l, q, a, w) => ({ id, l, t: 'c', q, a, w }),

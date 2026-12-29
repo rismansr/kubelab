@@ -122,9 +122,9 @@ function readinessTable({ rows, focus, full }) {
     const result =
         d.lost !== null
           ? `${d.b.passed}/${d.b.total} tasks`
-          : `<span aria-hidden="true">–</span><span class="sr">${focus ? 'not tested' : 'no mock yet'}</span>`,
+          : `<span aria-hidden="true">–</span><span class="sr"> ${focus ? 'not tested' : 'no mock yet'}</span>`,
       cls = d.lost === null ? 'none' : d.lost < 3 ? 'ok' : '';
-    return `<div class="r${focus && d.g === focus.g ? ' focus' : ''}"><div><strong>${esc(d.name)}</strong><small>${d.m}/${d.n} lessons mastered</small></div><div class="w"><span class="sr">Exam weight </span>${d.w}%</div>${progressBar(d.pct, d.pct + '% of lessons mastered')}<div class="gap ${cls}"><span class="sr">${what}: </span>${result}</div></div>`;
+    return `<div class="r${focus && d.g === focus.g ? ' focus' : ''}"><div><strong>${esc(d.name)}</strong><small>${d.m}/${d.n} lessons mastered</small></div><div class="w"><span class="sr cap">Exam weight </span>${d.w}%</div>${progressBar(d.pct, d.pct + '% of lessons mastered')}<div class="gap ${cls}"><span class="sr cap">${what}: </span>${result}</div></div>`;
   };
   return `<section class="panel ready"><h2>Readiness by domain</h2><p class="sub">${
     focus

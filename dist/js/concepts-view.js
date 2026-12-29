@@ -100,7 +100,7 @@ function conceptDiagram() {
     ox +
     '" y="258" width="365" height="196" rx="10"/><text class="zlabel" x="' +
     (ox + 16) +
-    '" y="282">WORKER NODE ' +
+    '" y="282">Worker node ' +
     n +
     '</text>' +
     box('kubelet', ox + 14, 296, 105, 40, 'kubelet') +
@@ -110,7 +110,7 @@ function conceptDiagram() {
   return (
     '<svg class="cdiagram" viewBox="0 0 960 530" role="group" aria-label="Kubernetes cluster diagram. Select a part to read about it.">' +
     '<defs><marker id="carr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7d93b4"/></marker></defs>' +
-    '<rect class="zone cp" x="190" y="20" width="750" height="200" rx="10"/><text class="zlabel" x="206" y="44">CONTROL PLANE NODE</text>' +
+    '<rect class="zone cp" x="190" y="20" width="750" height="200" rx="10"/><text class="zlabel" x="206" y="44">Control plane node</text>' +
     '<text class="znote" x="924" y="44" text-anchor="end">Static Pods run by the kubelet</text>' +
     arrow(150, 118, 453, 118) +
     arrow(385, 86, 453, 104) +

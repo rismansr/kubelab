@@ -39,7 +39,7 @@ function errList(text) {
   const hits = matchErrors(text),
     count = text.trim() ? `${hits.length} ${hits.length === 1 ? 'match' : 'matches'}` : `${errorGuide.length} common errors`;
   const entry = ([e, hit]) =>
-    `<section class="panel err" id="err-${e.id}" tabindex="-1"><h2>${esc(e.title)}</h2>${hit ? `<p class="sub">Matched: <code>${esc(hit)}</code></p>` : ''}<p>${esc(e.cause)}</p>${term(e.fix)}<p class="sub">Lesson: ${lessonRef(e.l)}</p></section>`;
+    `<section class="panel err" id="err-${e.id}" tabindex="-1"><h2>${esc(e.title)}</h2>${hit ? `<p class="sub">Matched: <code>${esc(hit)}</code></p>` : ''}<p>${prose(e.cause)}</p>${term(e.fix)}<p class="sub">Lesson: ${lessonRef(e.l)}</p></section>`;
   return (
     `<p class="sub" role="status">${count}</p>` +
     (hits.map(entry).join('') ||

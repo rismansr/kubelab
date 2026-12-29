@@ -68,15 +68,15 @@ function expand(g) {
 // ---- Lesson page
 // Sections in reading order. The eight editable fields (v) carry the lesson; the guide (guides/*.js) adds the depth around them.
 const LESSON_SECTIONS = [
-  ['learn', 'Understand', (t, v) => `<p>${esc(v[1])}</p><p class="mnemo"><b>Remember:</b> ${esc(v[2])}</p>${guideHow(t.id)}`],
+  ['learn', 'Understand', (t, v) => `<p>${prose(v[1])}</p><p class="mnemo"><b>Remember:</b> ${prose(v[2])}</p>${guideHow(t.id)}`],
   ['commands', 'Commands', (t, v) => term(v[3])],
-  ['do', 'Hands-on task', (t, v) => `<p class="task">${esc(v[4])}</p>${labHint(t)}${labSetup(t.id)}${guideSolution(t.id)}`],
+  ['do', 'Hands-on task', (t, v) => `<p class="task">${prose(v[4])}</p>${labHint(t)}${labSetup(t.id)}${guideSolution(t.id)}`],
   ['check', 'Check your work', (t, v) => term(v[5])],
-  ['wrong', 'If it goes wrong', (t, v) => `<p><b>Common mistake:</b> ${esc(v[6])}</p>${guideFaults(t.id)}`],
+  ['wrong', 'If it goes wrong', (t, v) => `<p><b>Common mistake:</b> ${prose(v[6])}</p>${guideFaults(t.id)}`],
   [
     'exam',
     'In the exam',
-    (t, v) => `<p>${esc(v[7] || 'Check the host and the namespace first. Verify the result before moving to the next task.')}</p>${guideAsks(t.id)}`,
+    (t, v) => `<p>${prose(v[7] || 'Check the host and the namespace first. Verify the result before moving to the next task.')}</p>${guideAsks(t.id)}`,
   ],
   ['more', 'Go further', t => lessonMore(t.id) + guideDocs(t.id)],
 ];

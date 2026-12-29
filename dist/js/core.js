@@ -39,6 +39,22 @@ const ic = name =>
   '"/></svg>';
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// Plain text from the content files, with commands, flags, paths and field names set as code
+const CODE_IN_PROSE = new RegExp(
+  [
+    '--[a-z][\\w-]*(?:=[\\w./:-]*\\w)?', // --flag, --flag=value
+    '(?<![\\w/:.])/(?:etc|var|tmp|opt|usr|proc|sys)/[\\w./-]*\\w', // /etc/kubernetes/manifests
+    '\\b(?:kubectl|k) (?:api-resources|annotate|apply|auth can-i|config|cordon|create|debug|delete|describe|diff|drain|edit|exec|explain|expose|get|kustomize|label|logs|patch|port-forward|replace|rollout|run|scale|set|taint|top|uncordon|wait)\\b',
+    '\\bkubeadm (?:certs|config|init|join|reset|token|upgrade)\\b',
+    '\\bhelm (?:install|list|repo|rollback|search|show|template|uninstall|upgrade)\\b',
+    '\\b(?:crictl|journalctl|systemctl|etcdctl|etcdutl)\\b',
+    '\\b(?:spec|status|metadata|data)(?:\\.\\w+)+', // spec.template.metadata
+    '\\b[a-z]+(?:[A-Z][a-z]+)+\\b(?!\\.)', // maxSurge, storageClassName
+  ].join('|'),
+  'g',
+);
+const prose = v => esc(v).replace(CODE_IN_PROSE, '<code>$&</code>');
+
 // ---- Lessons
 const topics = domains.flatMap((d, g) => d[4].map((v, j) => ({ id: g + '-' + j, g, v })));
 const topicById = new Map(topics.map(t => [t.id, t]));
